@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Tickets\CreateTicket;
+use App\Enums\RoleName;
 use App\Enums\TicketState;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Support\SupportTicketController;
@@ -21,9 +22,10 @@ use Illuminate\Validation\Rule;
 class TicketController extends Controller
 {
     /**
-     * Ticket lists for IT staff, picked with ?scope=. Employees always get their own tickets.
+     * Ticket lists for project leaders and admins, picked with ?scope=.
+     * Customers always get their own tickets.
      */
-    public const SCOPES = ['open', 'mine', 'unassigned', 'overdue', 'reported', 'all'];
+    public const SCOPES = ['open', 'overdue', 'reported', 'all'];
 
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -34,6 +36,7 @@ class TicketController extends Controller
             'status' => ['nullable', Rule::enum(TicketState::class)],
             'priority' => ['nullable', 'integer'],
             'category' => ['nullable', 'integer'],
+            'project' => ['nullable', 'integer'],
             'search' => ['nullable', 'string', 'max:100'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -43,8 +46,9 @@ class TicketController extends Controller
             ->when($filters['status'] ?? null, fn (TicketBuilder $query, string $status) => $query->inStates(TicketState::from($status)))
             ->when($filters['priority'] ?? null, fn (Builder $query, int $priorityId) => $query->where('priority_id', $priorityId))
             ->when($filters['category'] ?? null, fn (Builder $query, int $categoryId) => $query->where('category_id', $categoryId))
+            ->when($filters['project'] ?? null, fn (Builder $query, int $projectId) => $query->where('project_id', $projectId))
             ->search($filters['search'] ?? null)
-            ->with(['status', 'priority', 'category', 'creator', 'loggedBy', 'assignee'])
+            ->with(['project', 'status', 'priority', 'category', 'creator', 'loggedBy', 'assignee'])
             ->latest()
             ->orderByDesc('id')
             ->paginate($filters['per_page'] ?? 25)
@@ -57,7 +61,10 @@ class TicketController extends Controller
     {
         $ticket = $createTicket->handle(
             $request->requester(),
-            $request->safe()->only(['title', 'description', 'category_id', 'priority_id']),
+            [
+                ...$request->safe()->only(['title', 'description', 'category_id', 'priority_id']),
+                'project_id' => $request->resolvedProjectId(),
+            ],
             $request->file('attachments', []),
             loggedBy: $request->user(),
         );
@@ -73,13 +80,14 @@ class TicketController extends Controller
     }
 
     /**
-     * Everything the ticket detail shows. Internal notes only for IT staff.
+     * Everything the ticket detail shows. Internal notes only for project leaders and admins.
      */
     public static function loadForDisplay(Request $request, Ticket $ticket): Ticket
     {
         $includeInternal = $request->user()->can('viewInternalNotes', $ticket);
 
         return $ticket->load([
+            'project.leader',
             'status',
             'priority',
             'category',
@@ -103,9 +111,11 @@ class TicketController extends Controller
             return;
         }
 
+        if (! $user->hasRole(RoleName::Admin)) {
+            $query->forProjectsLedBy($user);
+        }
+
         match ($scope) {
-            'mine' => $query->inStates(...SupportTicketController::ACTIVE_STATES)->where('assigned_to', $user->id),
-            'unassigned' => $query->inStates(TicketState::Open)->whereNull('assigned_to'),
             'overdue' => $query->overdue(),
             'all' => null,
             default => $query->inStates(...SupportTicketController::ACTIVE_STATES),

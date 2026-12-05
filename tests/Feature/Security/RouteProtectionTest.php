@@ -4,6 +4,7 @@ namespace Tests\Feature\Security;
 
 use App\Enums\TicketState;
 use App\Models\Department;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
@@ -91,6 +92,7 @@ class RouteProtectionTest extends TestCase
         $employee = $this->employee();
         $parameters = [
             'ticket' => Ticket::factory()->inState(TicketState::Open)->create()->id,
+            'project' => Project::factory()->create()->id,
             'user' => $this->supportAgent()->id,
             'department' => Department::factory()->create()->id,
             'category' => TicketCategory::factory()->create()->id,

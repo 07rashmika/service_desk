@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Notifications\Tickets\TicketResolved;
@@ -22,22 +23,30 @@ class ApiLookupsAndNotificationsTest extends TestCase
         $this->setUpTicketReferenceData();
     }
 
-    public function test_lookups_list_active_categories_and_technicians_for_staff_only(): void
+    public function test_lookups_list_active_categories_and_user_projects(): void
     {
         TicketCategory::factory()->create(['name' => 'Network']);
         TicketCategory::factory()->inactive()->create(['name' => 'Fax']);
         $technician = $this->supportAgent();
+        $customer = $this->employee();
+        $ledProject = Project::factory()->ledBy($technician)->create(['name' => 'Customer Portal']);
+        $ledProject->customers()->attach($customer->id);
+        Project::factory()->create(['name' => 'Unrelated Project']);
 
-        Sanctum::actingAs($this->employee());
+        Sanctum::actingAs($customer);
         $this->getJson(route('api.v1.lookups'))
             ->assertOk()
             ->assertJsonPath('data.categories.0.name', 'Network')
             ->assertJsonCount(1, 'data.categories')
             ->assertJsonCount(6, 'data.statuses')
-            ->assertJsonCount(0, 'data.technicians');
+            ->assertJsonCount(1, 'data.projects')
+            ->assertJsonPath('data.projects.0.name', 'Customer Portal');
 
         Sanctum::actingAs($technician);
-        $this->getJson(route('api.v1.lookups'))->assertJsonPath('data.technicians.0.id', $technician->id);
+        $this->getJson(route('api.v1.lookups'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data.projects')
+            ->assertJsonPath('data.projects.0.name', 'Customer Portal');
     }
 
     public function test_notifications_can_be_listed_and_marked_read(): void

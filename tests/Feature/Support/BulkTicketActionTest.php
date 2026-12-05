@@ -3,6 +3,7 @@
 namespace Tests\Feature\Support;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketPriority;
 use App\Models\User;
@@ -16,39 +17,33 @@ class BulkTicketActionTest extends TestCase
 
     protected User $technician;
 
+    protected Project $project;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->setUpTicketReferenceData();
         $this->technician = $this->supportAgent();
+        $this->project = Project::factory()->ledBy($this->technician)->create();
     }
 
-    public function test_technicians_can_take_several_tickets_at_once_and_ineligible_ones_are_skipped(): void
-    {
-        $open = Ticket::factory()->count(2)->create();
-        $alreadyTaken = Ticket::factory()->inState(TicketState::Assigned)->create();
-
-        $this->actingAs($this->technician)
-            ->post(route('support.tickets.bulk'), ['action' => 'take', 'tickets' => [...$open->pluck('id'), $alreadyTaken->id]])
-            ->assertSessionHas('success', 'Took 2 tickets. 1 skipped because it wasn\'t eligible.');
-
-        foreach ($open as $ticket) {
-            $this->assertTrue($ticket->fresh()->assignee->is($this->technician));
-        }
-        $this->assertFalse($alreadyTaken->fresh()->assignee->is($this->technician));
-    }
-
-    public function test_technicians_can_change_the_priority_of_several_tickets(): void
+    public function test_project_leaders_can_change_the_priority_of_several_tickets_in_their_projects_and_skip_others(): void
     {
         $high = TicketPriority::factory()->create();
-        $tickets = Ticket::factory()->count(2)->create();
+        $tickets = Ticket::factory()->for($this->project)->count(2)->create();
+        $otherProjectTicket = Ticket::factory()->create();
 
         $this->actingAs($this->technician)
-            ->post(route('support.tickets.bulk'), ['action' => 'priority', 'priority_id' => $high->id, 'tickets' => $tickets->pluck('id')->all()])
-            ->assertSessionHas('success');
+            ->post(route('support.tickets.bulk'), [
+                'action' => 'priority',
+                'priority_id' => $high->id,
+                'tickets' => [...$tickets->pluck('id'), $otherProjectTicket->id],
+            ])
+            ->assertSessionHas('success', 'Updated the priority of 2 tickets. 1 skipped because it wasn\'t eligible.');
 
         $this->assertSame(2, Ticket::where('priority_id', $high->id)->count());
+        $this->assertNotSame($high->id, $otherProjectTicket->fresh()->priority_id);
     }
 
     public function test_a_selection_and_a_priority_are_required(): void
@@ -60,10 +55,24 @@ class BulkTicketActionTest extends TestCase
 
     public function test_employees_cannot_use_bulk_actions(): void
     {
-        $ticket = Ticket::factory()->create();
+        $ticket = Ticket::factory()->for($this->project)->create();
 
         $this->actingAs($this->employee())
-            ->post(route('support.tickets.bulk'), ['action' => 'take', 'tickets' => [$ticket->id]])
+            ->post(route('support.tickets.bulk'), ['action' => 'priority', 'priority_id' => TicketPriority::factory()->create()->id, 'tickets' => [$ticket->id]])
             ->assertForbidden();
+    }
+
+    public function test_closed_tickets_are_skipped_by_bulk_priority_updates(): void
+    {
+        $high = TicketPriority::factory()->create();
+        $closed = Ticket::factory()->for($this->project)->inState(TicketState::Closed, $this->technician)->create();
+
+        $this->actingAs($this->technician)
+            ->post(route('support.tickets.bulk'), [
+                'action' => 'priority',
+                'priority_id' => $high->id,
+                'tickets' => [$closed->id],
+            ])
+            ->assertSessionHas('error');
     }
 }

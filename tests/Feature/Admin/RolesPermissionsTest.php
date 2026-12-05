@@ -30,24 +30,24 @@ class RolesPermissionsTest extends TestCase
         $this->actingAs($this->admin)
             ->get(route('admin.roles.index', ['role' => 'project_leader']))
             ->assertOk()
-            ->assertSee('Assign &amp; reassign tickets', false)
+            ->assertSee('View support ticket queue')
             ->assertViewHas('selected', RoleName::ProjectLeader);
     }
 
     public function test_admins_can_change_what_a_role_can_do(): void
     {
         $support = $this->supportAgent();
-        $this->assertTrue($support->can(PermissionName::AssignTickets));
+        $this->assertTrue($support->can(PermissionName::ResolveTickets));
 
         $keep = collect(RoleName::ProjectLeader->defaultPermissions())
-            ->reject(fn (PermissionName $permission): bool => $permission === PermissionName::AssignTickets)
+            ->reject(fn (PermissionName $permission): bool => $permission === PermissionName::ResolveTickets)
             ->map->value->values()->all();
 
         $this->actingAs($this->admin)
             ->put(route('admin.roles.update', 'project_leader'), ['permissions' => $keep])
             ->assertRedirect(route('admin.roles.index', ['role' => 'project_leader']));
 
-        $this->assertFalse($support->fresh()->can(PermissionName::AssignTickets));
+        $this->assertFalse($support->fresh()->can(PermissionName::ResolveTickets));
         $this->assertTrue($support->fresh()->can(PermissionName::ViewAllTickets));
     }
 

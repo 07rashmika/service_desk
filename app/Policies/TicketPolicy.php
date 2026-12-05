@@ -3,7 +3,9 @@
 namespace App\Policies;
 
 use App\Enums\PermissionName;
+use App\Enums\RoleName;
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\User;
 
@@ -18,11 +20,16 @@ class TicketPolicy
     }
 
     /**
-     * Staff with "view all" see every ticket; everyone else only their own.
+     * Admins see all tickets; project leaders see tickets of projects they lead;
+     * customers see only tickets they reported.
      */
     public function view(User $user, Ticket $ticket): bool
     {
-        if ($user->can(PermissionName::ViewAllTickets)) {
+        if ($user->hasRole(RoleName::Admin)) {
+            return true;
+        }
+
+        if ($user->can(PermissionName::ViewAllTickets) && $this->leadsTicketProject($user, $ticket)) {
             return true;
         }
 
@@ -32,6 +39,14 @@ class TicketPolicy
     public function create(User $user): bool
     {
         return $user->can(PermissionName::CreateTickets);
+    }
+
+    /**
+     * A customer may only create a ticket in a project they belong to.
+     */
+    public function createForProject(User $user, Project $project): bool
+    {
+        return $this->create($user) && $project->hasCustomer($user);
     }
 
     /**
@@ -53,7 +68,7 @@ class TicketPolicy
     }
 
     /**
-     * Whether the user can see internal notes between IT staff.
+     * Whether the user can see internal notes.
      */
     public function viewInternalNotes(User $user, Ticket $ticket): bool
     {
@@ -82,7 +97,8 @@ class TicketPolicy
     }
 
     /**
-     * Whether the user can work the support queue (see every ticket, take tickets).
+     * Whether the user can open the support ticket queue.
+     * Non-admin project leaders only see tickets in projects they lead.
      */
     public function viewQueue(User $user): bool
     {
@@ -90,56 +106,54 @@ class TicketPolicy
     }
 
     /**
-     * Technicians take unassigned, open tickets for themselves.
-     */
-    public function take(User $user, Ticket $ticket): bool
-    {
-        return $user->can(PermissionName::AssignTickets)
-            && $ticket->assigned_to === null
-            && $ticket->state() === TicketState::Open;
-    }
-
-    /**
-     * IT staff can give an active ticket to a technician, or pass it on to another one.
-     */
-    public function assign(User $user, Ticket $ticket): bool
-    {
-        return $user->can(PermissionName::AssignTickets) && $ticket->isActive();
-    }
-
-    /**
-     * Starting work, or pausing to ask the requester something, is up to the assigned technician.
+     * Starting work, or pausing to ask the requester something, is up to the project's leader.
      */
     public function changeStatus(User $user, Ticket $ticket, TicketState $to): bool
     {
-        return $ticket->assigned_to === $user->id
+        return $this->leadsTicketProject($user, $ticket)
+            && $ticket->assigned_to === $user->id
             && $user->can(PermissionName::ChangeTicketStatus)
             && $ticket->state()->canTransitionTo($to);
     }
 
     /**
-     * The assigned technician resolves the ticket with a solution.
+     * The project's leader resolves the ticket with a solution.
      */
     public function resolve(User $user, Ticket $ticket): bool
     {
-        return $ticket->assigned_to === $user->id
+        return $this->leadsTicketProject($user, $ticket)
+            && $ticket->assigned_to === $user->id
             && $user->can(PermissionName::ResolveTickets)
             && $ticket->state()->canTransitionTo(TicketState::Resolved);
     }
 
     /**
-     * IT staff can correct the category or priority while the ticket is still active.
+     * The project's leader or an admin can correct the category or priority while active.
      */
     public function triage(User $user, Ticket $ticket): bool
     {
-        return $user->can(PermissionName::ChangeTicketStatus) && $ticket->isActive();
+        return ($user->hasRole(RoleName::Admin) || $this->leadsTicketProject($user, $ticket))
+            && $user->can(PermissionName::ChangeTicketStatus)
+            && $ticket->isActive();
     }
 
     /**
-     * Internal notes can be added by IT staff until the ticket is closed.
+     * Internal notes can be added by the project's leader or an admin until the ticket is closed.
      */
     public function addInternalNote(User $user, Ticket $ticket): bool
     {
         return $this->viewInternalNotes($user, $ticket) && $ticket->state() !== TicketState::Closed;
+    }
+
+    protected function leadsTicketProject(User $user, Ticket $ticket): bool
+    {
+        if ($ticket->relationLoaded('project')) {
+            return $ticket->project?->project_leader_id === $user->id;
+        }
+
+        return Project::query()
+            ->whereKey($ticket->project_id)
+            ->where('project_leader_id', $user->id)
+            ->exists();
     }
 }

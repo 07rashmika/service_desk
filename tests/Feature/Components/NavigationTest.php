@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Components;
 
+use App\Enums\PermissionName;
 use App\Enums\RoleName;
 use App\Models\User;
 use App\View\Components\Layouts\Navigation;
@@ -43,13 +44,24 @@ class NavigationTest extends TestCase
     {
         $this->seed(RolesAndPermissionsSeeder::class);
         $this->registerRoute('/tickets', 'tickets.index');
+        $this->registerRoute('/tickets/create', 'tickets.create');
         $this->registerRoute('/support/tickets', 'support.tickets.index');
 
         $this->actingAs(User::factory()->withRole(RoleName::Customer)->create());
         $this->assertContains('My Tickets', $this->visibleLabels());
+        $this->assertContains('New Ticket', $this->visibleLabels());
         $this->assertNotContains('Ticket Queue', $this->visibleLabels());
 
-        $this->actingAs(User::factory()->withRole(RoleName::ProjectLeader)->create());
+        $projectLeader = User::factory()->withRole(RoleName::ProjectLeader)->create();
+        $projectLeader->givePermissionTo([
+            PermissionName::CreateTickets->value,
+        ]);
+        $this->actingAs($projectLeader);
         $this->assertContains('Ticket Queue', $this->visibleLabels());
+        $this->assertNotContains('My Tickets', $this->visibleLabels());
+        $this->assertNotContains('New Ticket', $this->visibleLabels());
+
+        $this->actingAs(User::factory()->withRole(RoleName::Admin)->create());
+        $this->assertContains('New Ticket', $this->visibleLabels());
     }
 }

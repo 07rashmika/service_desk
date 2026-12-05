@@ -3,6 +3,7 @@
 namespace App\Models\Builders;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketStatus;
 use App\Models\User;
@@ -23,6 +24,14 @@ class TicketBuilder extends Builder
     public function reportedBy(User $user): static
     {
         return $this->where('created_by', $user->id);
+    }
+
+    /**
+     * Tickets belonging to projects led by the given user.
+     */
+    public function forProjectsLedBy(User $user): static
+    {
+        return $this->whereIn('project_id', Project::query()->where('project_leader_id', $user->id)->select('id'));
     }
 
     /**

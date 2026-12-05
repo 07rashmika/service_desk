@@ -378,6 +378,61 @@ Alpine.data('slaTimer', ({ due, serverNow, state, dueSoonMinutes = 60, styles = 
     },
 }));
 
+/**
+ * Searchable multi-select customer checklist for the admin project form.
+ */
+Alpine.data('customerPicker', ({ initial = [], allIds = [] } = {}) => ({
+    search: '',
+    selected: initial.map(Number),
+
+    isVisible(text) {
+        if (!this.search.trim()) {
+            return true;
+        }
+
+        return text.toLowerCase().includes(this.search.trim().toLowerCase());
+    },
+
+    selectAll() {
+        this.selected = [...new Set(allIds.map(Number))];
+    },
+
+    clearAll() {
+        this.selected = [];
+    },
+}));
+
+/**
+ * Controls project selection on the ticket creation form based on the active requester.
+ */
+Alpine.data('ticketProjectSelector', ({ selfProjects = [], projectsByUser = {}, initialRequesterId = '', initialProjectId = '' } = {}) => ({
+    requesterId: String(initialRequesterId ?? ''),
+    projectId: String(initialProjectId ?? ''),
+
+    get availableProjects() {
+        if (this.requesterId) {
+            return projectsByUser[this.requesterId] ?? [];
+        }
+
+        return selfProjects;
+    },
+
+    init() {
+        this.$watch('requesterId', () => {
+            const list = this.availableProjects;
+            if (list.length === 1) {
+                this.projectId = String(list[0].id);
+            } else if (!list.some((p) => String(p.id) === this.projectId)) {
+                this.projectId = '';
+            }
+        });
+
+        if (this.availableProjects.length === 1 && !this.projectId) {
+            this.projectId = String(this.availableProjects[0].id);
+        }
+    },
+}));
+
 window.notificationColors = notificationColors;
 window.Alpine = Alpine;
 

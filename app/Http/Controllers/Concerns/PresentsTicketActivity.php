@@ -19,6 +19,7 @@ trait PresentsTicketActivity
     protected function loadTicketActivity(Ticket $ticket, bool $includeInternalNotes): void
     {
         $ticket->load([
+            'project.leader',
             'status',
             'priority',
             'category',

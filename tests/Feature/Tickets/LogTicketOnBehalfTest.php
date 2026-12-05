@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Tickets;
 
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
@@ -31,6 +32,8 @@ class LogTicketOnBehalfTest extends TestCase
         $this->technician = $this->supportAgent();
         $this->caller = $this->employee();
         $this->caller->update(['name' => 'Nimal Perera']);
+        $project = Project::factory()->ledBy($this->technician)->create();
+        $project->customers()->attach([$this->caller->id, $this->technician->id]);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Reports;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\CreatesTicketUsers;
@@ -29,11 +30,11 @@ class AdminDashboardTest extends TestCase
         $response = $this->actingAs($this->admin())->get(route('dashboard'));
 
         $response->assertOk()->assertSee('Admin · Last 30 days')->assertSee('Tickets created vs resolved');
-        $this->assertSame(['overdue' => 1, 'unassigned' => 2, 'waiting' => 1], $response->viewData('attention'));
+        $this->assertSame(['overdue' => 1, 'projects' => Project::query()->count(), 'waiting' => 1], $response->viewData('attention'));
     }
 
     public function test_support_staff_keep_the_technician_dashboard(): void
     {
-        $this->actingAs($this->supportAgent())->get(route('dashboard'))->assertSee('Technician view')->assertDontSee('Admin · Last 30 days');
+        $this->actingAs($this->supportAgent())->get(route('dashboard'))->assertSee('Project view')->assertDontSee('Admin · Last 30 days');
     }
 }

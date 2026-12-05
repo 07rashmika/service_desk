@@ -4,7 +4,9 @@ namespace Tests\Feature\Activity;
 
 use App\Enums\PermissionName;
 use App\Enums\RoleName;
+use App\Enums\TicketState;
 use App\Models\ActivityLog;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -53,21 +55,23 @@ class AdminActivityLogTest extends TestCase
 
     public function test_the_activity_page_lists_and_filters_entries(): void
     {
-        $ticket = Ticket::factory()->create();
-        $this->actingAs($this->supportAgent())->post(route('support.tickets.take', $ticket));
+        $leader = $this->supportAgent();
+        $project = Project::factory()->ledBy($leader)->create();
+        $ticket = Ticket::factory()->for($project)->inState(TicketState::Open, $leader)->create();
+        $this->actingAs($leader)->post(route('support.tickets.start', $ticket));
         $this->actingAs($this->admin)->post(route('admin.departments.store'), ['name' => 'Legal']);
 
         $this->actingAs($this->admin)
             ->get(route('admin.activity.index'))
             ->assertOk()
-            ->assertSee('took the ticket')
+            ->assertSee('changed the status from Open to In Progress')
             ->assertSee('added the Legal department')
             ->assertSee($ticket->reference);
 
         $this->actingAs($this->admin)
             ->get(route('admin.activity.index', ['type' => 'settings.']))
             ->assertSee('added the Legal department')
-            ->assertDontSee('took the ticket');
+            ->assertDontSee('changed the status from Open to In Progress');
     }
 
     public function test_only_people_with_the_activity_permission_can_see_the_log(): void

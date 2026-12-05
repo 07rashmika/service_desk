@@ -3,6 +3,7 @@
 namespace Tests\Feature\Support;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -26,19 +27,24 @@ class SupportDashboardTest extends TestCase
 
     public function test_support_staff_get_the_technician_dashboard(): void
     {
-        Ticket::factory()->count(2)->create();
-        Ticket::factory()->inState(TicketState::InProgress, $this->technician)->create(['title' => 'Fix the boardroom screen', 'due_at' => now()->subHour()]);
-        Ticket::factory()->inState(TicketState::Resolved, $this->technician)->create(['resolved_at' => now()]);
+        $project = Project::factory()->ledBy($this->technician)->create(['name' => 'Portal Revamp']);
+        $otherProject = Project::factory()->create(['name' => 'Other Team Project']);
+
+        Ticket::factory()->for($otherProject)->count(2)->create();
+        Ticket::factory()->for($project)->inState(TicketState::InProgress, $this->technician)->create(['title' => 'Fix the boardroom screen', 'due_at' => now()->subHour()]);
+        Ticket::factory()->for($project)->inState(TicketState::Resolved, $this->technician)->create(['resolved_at' => now()]);
 
         $response = $this->actingAs($this->technician)->get(route('dashboard'));
 
         $response->assertOk()
-            ->assertSee('Technician view')
+            ->assertSee('Project view')
+            ->assertSee('Portal Revamp')
             ->assertSee('Fix the boardroom screen')
-            ->assertSee('Unassigned queue');
+            ->assertSee('My projects')
+            ->assertDontSee('Other Team Project');
 
         $stats = $response->viewData('stats');
-        $this->assertSame(2, $stats['unassigned']);
+        $this->assertSame(1, $stats['projects']);
         $this->assertSame(1, $stats['mine']);
         $this->assertSame(1, $stats['overdue']);
         $this->assertSame(1, collect($response->viewData('resolvedPerDay'))->last()['count']);
@@ -48,7 +54,7 @@ class SupportDashboardTest extends TestCase
     {
         $this->actingAs($this->employee())
             ->get(route('dashboard'))
-            ->assertDontSee('Technician view')
+            ->assertDontSee('Project view')
             ->assertSee('Recent tickets');
     }
 }

@@ -3,6 +3,7 @@
 use App\Enums\PermissionName;
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\DepartmentController;
+use App\Http\Controllers\Admin\ProjectController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\RoleController;
 use App\Http\Controllers\Admin\TechnicianController;
@@ -43,11 +44,8 @@ Route::middleware('auth')->group(function () {
 
     Route::prefix('support')->name('support.')->middleware('can:viewQueue,'.Ticket::class)->group(function () {
         Route::get('/tickets', [SupportTicketController::class, 'index'])->name('tickets.index');
-        Route::get('/tickets/mine', [SupportTicketController::class, 'assigned'])->name('tickets.assigned');
         Route::post('/tickets/bulk', [SupportTicketActionController::class, 'bulk'])->name('tickets.bulk');
         Route::get('/tickets/{ticket}', [SupportTicketController::class, 'show'])->name('tickets.show');
-        Route::post('/tickets/{ticket}/take', [SupportTicketActionController::class, 'take'])->name('tickets.take');
-        Route::post('/tickets/{ticket}/assign', [SupportTicketActionController::class, 'assign'])->name('tickets.assign');
         Route::post('/tickets/{ticket}/start', [SupportTicketActionController::class, 'start'])->name('tickets.start');
         Route::post('/tickets/{ticket}/ask', [SupportTicketActionController::class, 'askRequester'])->name('tickets.ask');
         Route::post('/tickets/{ticket}/resolve', [SupportTicketActionController::class, 'resolve'])->name('tickets.resolve');
@@ -55,6 +53,10 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('admin')->name('admin.')->group(function () {
+        Route::middleware('can:'.PermissionName::ManageProjects->value)->group(function () {
+            Route::resource('projects', ProjectController::class)->except(['show']);
+        });
+
         Route::middleware('can:'.PermissionName::ManageUsers->value)->group(function () {
             Route::get('/users', [UserController::class, 'index'])->name('users.index');
             Route::post('/users', [UserController::class, 'store'])->middleware('throttle:submissions')->name('users.store');

@@ -4,6 +4,7 @@ namespace Tests\Feature\Support;
 
 use App\Enums\RoleName;
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\User;
@@ -18,6 +19,8 @@ class SupportTicketPageTest extends TestCase
 
     protected User $technician;
 
+    protected Project $project;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -26,39 +29,43 @@ class SupportTicketPageTest extends TestCase
         $this->setUpTicketReferenceData();
         Storage::fake('local');
         $this->technician = $this->supportAgent();
+        $this->project = Project::factory()->ledBy($this->technician)->create(['name' => 'Support Portal']);
     }
 
-    public function test_unassigned_tickets_offer_the_take_button(): void
+    public function test_open_tickets_offer_start_progress_to_the_project_leader(): void
     {
-        $ticket = Ticket::factory()->create();
+        $ticket = Ticket::factory()->for($this->project)->inState(TicketState::Open, $this->technician)->create();
 
         $this->actingAs($this->technician)
             ->get(route('support.tickets.show', $ticket))
             ->assertOk()
-            ->assertSee('Take ticket')
+            ->assertSee('Support Portal')
+            ->assertSee('Start progress')
+            ->assertDontSee('Take ticket')
             ->assertDontSee('Mark as resolved');
     }
 
-    public function test_the_assigned_technician_sees_the_next_workflow_steps(): void
+    public function test_the_assigned_project_leader_sees_the_next_workflow_steps(): void
     {
-        $ticket = Ticket::factory()->inState(TicketState::InProgress, $this->technician)->create(['resolved_at' => null]);
+        $ticket = Ticket::factory()->for($this->project)->inState(TicketState::InProgress, $this->technician)->create(['resolved_at' => null]);
 
         $this->actingAs($this->technician)
             ->get(route('support.tickets.show', $ticket))
             ->assertSee('Ask requester')
             ->assertSee('Mark as resolved')
-            ->assertDontSee('Take ticket')
             ->assertDontSee('Start progress');
     }
 
-    public function test_other_technicians_see_who_is_working_on_the_ticket(): void
+    public function test_admins_see_which_project_leader_is_leading_the_ticket(): void
     {
         $colleague = User::factory()->withRole(RoleName::ProjectLeader)->create(['name' => 'Elena Rostova']);
-        $ticket = Ticket::factory()->inState(TicketState::InProgress, $colleague)->create();
+        $project = Project::factory()->ledBy($colleague)->create();
+        $ticket = Ticket::factory()->for($project)->inState(TicketState::InProgress, $colleague)->create();
 
-        $this->actingAs($this->technician)
+        $this->actingAs($this->admin())
             ->get(route('support.tickets.show', $ticket))
-            ->assertSee('Elena Rostova is working on this ticket.')
+            ->assertOk()
+            ->assertSee('Elena Rostova is leading this ticket.')
             ->assertDontSee('Mark as resolved');
     }
 
@@ -66,7 +73,7 @@ class SupportTicketPageTest extends TestCase
     {
         $requester = $this->employee();
         $requester->update(['phone' => '+94 77 123 4567']);
-        $ticket = Ticket::factory()->for($requester, 'creator')->create();
+        $ticket = Ticket::factory()->for($this->project)->for($requester, 'creator')->create();
 
         $this->actingAs($this->technician)
             ->get(route('support.tickets.show', $ticket))
@@ -77,7 +84,7 @@ class SupportTicketPageTest extends TestCase
     public function test_project_leaders_can_view_ticket_images_and_resources_on_first_open(): void
     {
         $requester = $this->employee();
-        $ticket = Ticket::factory()->for($requester, 'creator')->create();
+        $ticket = Ticket::factory()->for($this->project)->for($requester, 'creator')->create();
         $image = TicketAttachment::factory()->for($ticket)->create([
             'user_id' => $requester->id,
             'original_name' => 'error-screen.png',
@@ -115,7 +122,7 @@ class SupportTicketPageTest extends TestCase
     public function test_employees_cannot_open_the_support_view(): void
     {
         $employee = $this->employee();
-        $ticket = Ticket::factory()->for($employee, 'creator')->create();
+        $ticket = Ticket::factory()->for($this->project)->for($employee, 'creator')->create();
 
         $this->actingAs($employee)
             ->get(route('support.tickets.show', $ticket))

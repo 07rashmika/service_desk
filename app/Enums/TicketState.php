@@ -71,7 +71,7 @@ enum TicketState: string
     public function allowedTransitions(): array
     {
         return match ($this) {
-            self::Open => [self::Assigned],
+            self::Open => [self::Assigned, self::InProgress],
             self::Assigned => [self::InProgress],
             self::InProgress => [self::WaitingForUser, self::Resolved],
             self::WaitingForUser => [self::InProgress, self::Resolved],

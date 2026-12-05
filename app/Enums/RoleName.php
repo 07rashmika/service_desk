@@ -46,7 +46,6 @@ enum RoleName: string
                 PermissionName::CreateTickets,
                 PermissionName::ViewOwnTickets,
                 PermissionName::ViewAllTickets,
-                PermissionName::AssignTickets,
                 PermissionName::ChangeTicketStatus,
                 PermissionName::ResolveTickets,
                 PermissionName::AddComments,

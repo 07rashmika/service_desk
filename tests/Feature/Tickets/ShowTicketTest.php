@@ -3,6 +3,7 @@
 namespace Tests\Feature\Tickets;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\TicketComment;
@@ -44,14 +45,14 @@ class ShowTicketTest extends TestCase
 
     public function test_internal_notes_are_hidden_from_the_requester_but_visible_to_support(): void
     {
-        $ticket = Ticket::factory()->for($this->employee, 'creator')->inState(TicketState::InProgress)->create();
+        $support = $this->supportAgent();
+        $project = Project::factory()->ledBy($support)->create();
+        $ticket = Ticket::factory()->for($project)->for($this->employee, 'creator')->inState(TicketState::InProgress, $support)->create();
         TicketComment::factory()->internal()->for($ticket)->create(['body' => 'Device is still under warranty.']);
 
         $this->actingAs($this->employee)
             ->get(route('tickets.show', $ticket))
             ->assertDontSee('Device is still under warranty.');
-
-        $support = $this->supportAgent();
 
         $this->actingAs($support)
             ->get(route('tickets.show', $ticket))

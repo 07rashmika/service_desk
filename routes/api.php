@@ -28,8 +28,6 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::patch('/tickets/{ticket}', [TicketWorkflowController::class, 'triage'])->name('tickets.triage');
         Route::post('/tickets/{ticket}/comments', [TicketCommentController::class, 'store'])->middleware('throttle:submissions')->name('tickets.comments.store');
 
-        Route::post('/tickets/{ticket}/take', [TicketWorkflowController::class, 'take'])->name('tickets.take');
-        Route::post('/tickets/{ticket}/assign', [TicketWorkflowController::class, 'assign'])->name('tickets.assign');
         Route::post('/tickets/{ticket}/start', [TicketWorkflowController::class, 'start'])->name('tickets.start');
         Route::post('/tickets/{ticket}/ask', [TicketWorkflowController::class, 'ask'])->name('tickets.ask');
         Route::post('/tickets/{ticket}/resolve', [TicketWorkflowController::class, 'resolve'])->name('tickets.resolve');

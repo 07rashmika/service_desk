@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers\Support;
 
+use App\Enums\RoleName;
 use App\Enums\TicketState;
 use App\Http\Controllers\Concerns\PresentsTicketActivity;
 use App\Http\Controllers\Controller;
 use App\Models\Builders\TicketBuilder;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
 use App\Models\TicketStatus;
-use App\Models\User;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,7 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * The IT support queue and the support team's view of a ticket.
+ * The project leader's ticket queue and the support view of a ticket.
  */
 class SupportTicketController extends Controller
 {
@@ -55,17 +56,10 @@ class SupportTicketController extends Controller
         return $this->queue($request, $request->query('tab'));
     }
 
-    /**
-     * The "My Assigned" page: the queue's "Assigned to me" tab.
-     */
-    public function assigned(Request $request): View
-    {
-        return $this->queue($request, 'mine');
-    }
-
     public function show(Request $request, Ticket $ticket): View
     {
         Gate::authorize('viewQueue', Ticket::class);
+        Gate::authorize('view', $ticket);
 
         $this->loadTicketActivity($ticket, $request->user()->can('viewInternalNotes', $ticket));
 
@@ -76,13 +70,6 @@ class SupportTicketController extends Controller
             'requesterTicketCount' => Ticket::query()->reportedBy($ticket->creator)->count(),
             'categories' => TicketCategory::query()->ordered()->get(['id', 'name', 'is_active']),
             'priorities' => TicketPriority::query()->ordered()->get(['id', 'name']),
-            'technicians' => $request->user()->can('assign', $ticket)
-                ? User::query()
-                    ->technicians()
-                    ->withCount(['assignedTickets as active_tickets_count' => fn (TicketBuilder $query) => $query->inStates(...self::ACTIVE_STATES)])
-                    ->orderBy('name')
-                    ->get(['id', 'name', 'job_title'])
-                : collect(),
         ]);
     }
 
@@ -91,44 +78,51 @@ class SupportTicketController extends Controller
         Gate::authorize('viewQueue', Ticket::class);
 
         $user = $request->user();
-        $tabs = $this->tabFilters($user);
+        $tabs = $this->tabFilters();
         $activeTab = array_key_exists((string) $requestedTab, $tabs) ? $requestedTab : 'open';
         [$sort, $direction] = $this->sortFor($request, $activeTab);
+        $isAdmin = $user->hasRole(RoleName::Admin);
 
-        $tickets = Ticket::query()
+        $scopedQuery = fn (): TicketBuilder => Ticket::query()
+            ->when(! $isAdmin, fn (TicketBuilder $query) => $query->forProjectsLedBy($user));
+
+        $tickets = $scopedQuery()
             ->tap($tabs[$activeTab]['filter'])
             ->search($request->query('search'))
+            ->when($request->integer('project'), fn (Builder $query, int $projectId) => $query->where('project_id', $projectId))
             ->when($request->integer('status'), fn (Builder $query, int $statusId) => $query->where('status_id', $statusId))
             ->when($request->integer('priority'), fn (Builder $query, int $priorityId) => $query->where('priority_id', $priorityId))
             ->when($request->integer('category'), fn (Builder $query, int $categoryId) => $query->where('category_id', $categoryId))
-            ->when($request->query('technician') === 'none', fn (Builder $query) => $query->whereNull('assigned_to'))
-            ->when($request->integer('technician'), fn (Builder $query, int $technicianId) => $query->where('assigned_to', $technicianId))
             ->when(self::PERIODS[$request->query('period')] ?? null, fn (Builder $query, array $period) => $query->where('created_at', '>=', now()->subDays($period['days'])))
             ->tap(fn (Builder $query) => $this->applySort($query, $sort, $direction))
             ->orderByDesc('id')
-            ->with(['status', 'priority', 'category', 'assignee', 'creator.department'])
+            ->with(['project', 'status', 'priority', 'category', 'assignee', 'creator.department'])
             ->paginate(25)
             ->withQueryString();
+
+        $projects = $isAdmin
+            ? Project::query()->orderBy('name')->get(['id', 'name'])
+            : $user->ledProjects()->orderBy('name')->get(['id', 'name']);
 
         return view('support.tickets.index', [
             'tickets' => $tickets,
             'tabs' => collect($tabs)->map(fn (array $tab, string $key): array => [
                 'label' => $tab['label'],
                 'href' => route('support.tickets.index', ['tab' => $key]),
-                'count' => Ticket::query()->tap($tab['filter'])->count(),
+                'count' => $scopedQuery()->tap($tab['filter'])->count(),
                 'active' => $key === $activeTab,
                 'alert' => $key === 'overdue',
             ])->values()->all(),
             'activeTab' => $activeTab,
             'sort' => $sort,
             'direction' => $direction,
+            'projects' => $projects,
             'statuses' => TicketStatus::query()->ordered()->get(['id', 'name']),
             'priorities' => TicketPriority::query()->ordered()->get(['id', 'name']),
             'categories' => TicketCategory::query()->ordered()->get(['id', 'name']),
-            'technicians' => User::query()->technicians()->orderBy('name')->get(['id', 'name']),
             'periods' => self::PERIODS,
-            'hasFilters' => $request->hasAny(['search', 'status', 'priority', 'category', 'technician', 'period'])
-                && collect($request->only(['search', 'status', 'priority', 'category', 'technician', 'period']))->filter()->isNotEmpty(),
+            'hasFilters' => $request->hasAny(['search', 'project', 'status', 'priority', 'category', 'period'])
+                && collect($request->only(['search', 'project', 'status', 'priority', 'category', 'period']))->filter()->isNotEmpty(),
         ]);
     }
 
@@ -137,13 +131,11 @@ class SupportTicketController extends Controller
      *
      * @return array<string, array{label: string, filter: Closure(TicketBuilder): TicketBuilder}>
      */
-    protected function tabFilters(User $user): array
+    protected function tabFilters(): array
     {
         $active = self::ACTIVE_STATES;
 
         return [
-            'unassigned' => ['label' => 'Unassigned', 'filter' => fn (TicketBuilder $query) => $query->inStates(TicketState::Open)->whereNull('assigned_to')],
-            'mine' => ['label' => 'Assigned to me', 'filter' => fn (TicketBuilder $query) => $query->inStates(...$active)->where('assigned_to', $user->id)],
             'open' => ['label' => 'All open', 'filter' => fn (TicketBuilder $query) => $query->inStates(...$active)],
             'overdue' => ['label' => 'Overdue', 'filter' => fn (TicketBuilder $query) => $query->overdue()],
             'resolved' => ['label' => 'Resolved', 'filter' => fn (TicketBuilder $query) => $query->inStates(TicketState::Resolved)],

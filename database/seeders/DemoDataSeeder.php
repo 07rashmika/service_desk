@@ -6,6 +6,7 @@ use App\Enums\RoleName;
 use App\Enums\TicketState;
 use App\Models\ActivityLog;
 use App\Models\Department;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketAssignment;
 use App\Models\TicketAttachment;
@@ -138,6 +139,40 @@ class DemoDataSeeder extends Seeder
             ->push($demoEmployee);
         User::factory()->withRole(RoleName::Customer)->inactive()->create(['department_id' => $otherDepartments->first()]);
 
+        $projectDefinitions = [
+            ['Customer Portal', 'Public-facing customer self-service portal and knowledge base.'],
+            ['Mobile Banking App', 'iOS and Android customer mobile application.'],
+            ['Core Network & Infrastructure', 'Office connectivity, VPN, and cloud infrastructure services.'],
+            ['Internal ERP & Billing', 'Finance, invoicing, and internal operations platform.'],
+        ];
+
+        $projects = collect($projectDefinitions)->map(function (array $definition, int $index) use ($technicians, $employees, $demoEmployee, $projectDefinitions): Project {
+            $project = Project::factory()->create([
+                'name' => $definition[0],
+                'description' => $definition[1],
+                'project_leader_id' => $technicians[$index % $technicians->count()]->id,
+            ]);
+
+            $memberIds = $employees
+                ->filter(fn (User $customer, int $customerIndex): bool => $customerIndex % count($projectDefinitions) === $index)
+                ->pluck('id')
+                ->all();
+
+            // Give the demo customer two projects so they can test project selection.
+            if ($index < 2) {
+                $memberIds[] = $demoEmployee->id;
+            }
+
+            if ($memberIds === []) {
+                $memberIds[] = $employees->first()->id;
+            }
+
+            $project->customers()->sync(array_values(array_unique($memberIds)));
+
+            return $project->load('customers');
+        });
+
+        $employeesWithProjects = $employees->load('projects');
         $issueIndex = 0;
 
         foreach (self::TICKETS_PER_STATE as $slug => $count) {
@@ -148,12 +183,17 @@ class DemoDataSeeder extends Seeder
                 $issueIndex++;
 
                 // Give the demo employee a share of the tickets so their pages have data.
-                $creator = $i % 3 === 0 ? $demoEmployee : $employees->random();
+                $creator = $i % 3 === 0 ? $demoEmployee : $employeesWithProjects->random();
+                $project = $creator->projects->isNotEmpty()
+                    ? $creator->projects->random()
+                    : $projects->random();
+                $leader = $technicians->firstWhere('id', $project->project_leader_id) ?? $technicians->first();
 
                 $this->createTicket(
                     state: $state,
                     status: $statuses[$slug],
                     attributes: [
+                        'project_id' => $project->id,
                         'title' => $title,
                         'description' => $description,
                         'category_id' => $categories[$category],
@@ -162,7 +202,7 @@ class DemoDataSeeder extends Seeder
                     ],
                     priority: $priorities[$priority],
                     creator: $creator,
-                    technician: $technicians->random(),
+                    technician: $leader,
                     admin: $admin,
                 );
             }
@@ -220,7 +260,7 @@ class DemoDataSeeder extends Seeder
         $ticket = Ticket::factory()->create([
             ...$attributes,
             'status_id' => $status->id,
-            'assigned_to' => $isAssigned ? $technician->id : null,
+            'assigned_to' => $technician->id,
             'solution' => $isResolved ? $this->pick(self::SOLUTIONS) : null,
             'due_at' => $createdAt->addHours($priority->resolution_hours),
             'sla_paused_at' => $state === TicketState::WaitingForUser ? $askedAt : null,

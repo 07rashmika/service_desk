@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -47,6 +48,26 @@ class User extends Authenticatable
     public function department(): BelongsTo
     {
         return $this->belongsTo(Department::class);
+    }
+
+    /**
+     * Projects this user leads as the project leader.
+     *
+     * @return HasMany<Project, $this>
+     */
+    public function ledProjects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'project_leader_id');
+    }
+
+    /**
+     * Projects this user belongs to as a customer.
+     *
+     * @return BelongsToMany<Project, $this>
+     */
+    public function projects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_customer', 'customer_id', 'project_id')->withTimestamps();
     }
 
     /**
@@ -99,6 +120,28 @@ class User extends Authenticatable
         }
 
         return null;
+    }
+
+    /**
+     * Active users with the Project Leader role.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function projectLeaders(Builder $query): void
+    {
+        $query->role(RoleName::ProjectLeader->value)->where('is_active', true);
+    }
+
+    /**
+     * Active users with the Customer role.
+     *
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function customers(Builder $query): void
+    {
+        $query->role(RoleName::Customer->value)->where('is_active', true);
     }
 
     /**

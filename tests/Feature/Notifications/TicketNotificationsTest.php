@@ -4,23 +4,21 @@ namespace Tests\Feature\Notifications;
 
 use App\Actions\Tickets\AddTicketComment;
 use App\Actions\Tickets\AskRequesterForInfo;
-use App\Actions\Tickets\AssignTicket;
 use App\Actions\Tickets\CreateTicket;
 use App\Actions\Tickets\ResolveTicket;
-use App\Actions\Tickets\TakeTicket;
 use App\Actions\Tickets\TransitionTicket;
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
 use App\Models\User;
-use App\Notifications\Tickets\TicketAssignedToYou;
 use App\Notifications\Tickets\TicketClosedByRequester;
 use App\Notifications\Tickets\TicketLoggedForYou;
-use App\Notifications\Tickets\TicketPickedUp;
 use App\Notifications\Tickets\TicketReopened;
 use App\Notifications\Tickets\TicketReplyAdded;
 use App\Notifications\Tickets\TicketResolved;
+use App\Notifications\Tickets\TicketRoutedToLeader;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\Concerns\CreatesTicketUsers;
@@ -38,6 +36,8 @@ class TicketNotificationsTest extends TestCase
 
     protected User $technician;
 
+    protected Project $project;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -47,33 +47,26 @@ class TicketNotificationsTest extends TestCase
 
         $this->requester = $this->employee();
         $this->technician = $this->supportAgent();
+        $this->project = Project::factory()->ledBy($this->technician)->create();
     }
 
     protected function ticketIn(TicketState $state): Ticket
     {
-        return Ticket::factory()->for($this->requester, 'creator')->inState($state, $this->technician)->create();
+        return Ticket::factory()->for($this->project)->for($this->requester, 'creator')->inState($state, $this->technician)->create();
     }
 
-    public function test_assigning_tells_the_technician_and_the_requester(): void
+    public function test_creating_a_ticket_notifies_the_project_leader(): void
     {
-        $dispatcher = $this->supportAgent();
-        $ticket = Ticket::factory()->for($this->requester, 'creator')->create();
+        app(CreateTicket::class)->handle($this->requester, [
+            'project_id' => $this->project->id,
+            'title' => 'Cannot access dashboard',
+            'description' => 'Getting a 500 error when opening the main dashboard.',
+            'category_id' => TicketCategory::factory()->create()->id,
+            'priority_id' => TicketPriority::factory()->create()->id,
+        ]);
 
-        app(AssignTicket::class)->handle($ticket, $this->technician, $dispatcher, 'Caller is on floor 3.');
-
-        Notification::assertSentTo($this->technician, TicketAssignedToYou::class, fn (TicketAssignedToYou $notification): bool => $notification->note === 'Caller is on floor 3.');
-        Notification::assertSentTo($this->requester, TicketPickedUp::class);
-        Notification::assertNothingSentTo($dispatcher);
-    }
-
-    public function test_taking_a_ticket_only_tells_the_requester(): void
-    {
-        $ticket = Ticket::factory()->for($this->requester, 'creator')->create();
-
-        app(TakeTicket::class)->handle($ticket, $this->technician);
-
-        Notification::assertNotSentTo($this->technician, TicketAssignedToYou::class);
-        Notification::assertSentTo($this->requester, TicketPickedUp::class);
+        Notification::assertSentTo($this->technician, TicketRoutedToLeader::class);
+        Notification::assertNotSentTo($this->requester, TicketRoutedToLeader::class);
     }
 
     public function test_a_technicians_reply_goes_to_the_requester_and_not_back_to_the_author(): void
@@ -98,10 +91,10 @@ class TicketNotificationsTest extends TestCase
 
     public function test_internal_notes_never_reach_the_requester(): void
     {
-        $colleague = $this->supportAgent();
+        $admin = $this->admin();
         $ticket = $this->ticketIn(TicketState::InProgress);
 
-        app(AddTicketComment::class)->handle($ticket, $colleague, 'Device is under warranty.', internal: true);
+        app(AddTicketComment::class)->handle($ticket, $admin, 'Device is under warranty.', internal: true);
 
         Notification::assertNotSentTo($this->requester, TicketReplyAdded::class);
         Notification::assertSentTo($this->technician, TicketReplyAdded::class, fn (TicketReplyAdded $notification): bool => str_contains($notification->message($this->technician), 'internal note'));
@@ -140,6 +133,7 @@ class TicketNotificationsTest extends TestCase
     public function test_employees_hear_about_tickets_logged_for_them(): void
     {
         app(CreateTicket::class)->handle($this->requester, [
+            'project_id' => $this->project->id,
             'title' => 'Phoned in: printer jammed',
             'description' => 'Caller says the printer on floor 4 is jammed.',
             'category_id' => TicketCategory::factory()->create()->id,
