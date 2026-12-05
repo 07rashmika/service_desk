@@ -1,4 +1,4 @@
-@props(['ticket', 'timeline'])
+@props(['ticket', 'timeline', 'showOriginalAttachments' => true])
 
 {{-- The original request followed by comments and events in date order. Shared by the requester's and the support view. --}}
 <div class="flex flex-col gap-4">
@@ -7,7 +7,7 @@
         :meta="$ticket->loggedBy ? 'Logged by '.$ticket->loggedBy->name.' on their behalf' : 'Original request'">
         {{ $ticket->description }}
 
-        @if ($ticket->attachments->isNotEmpty())
+        @if ($showOriginalAttachments && $ticket->attachments->isNotEmpty())
             <x-slot:attachments>
                 @foreach ($ticket->attachments as $attachment)
                     <x-ticket.attachment-chip :attachment="$attachment" />

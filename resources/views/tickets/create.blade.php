@@ -5,8 +5,8 @@
             <x-ui.icon name="chevron_right" class="text-[16px]" />
             <span class="text-slate-900">Report an issue</span>
         </nav>
-        <x-ui.page-header title="Report an IT issue"
-            description="Tell the IT support team what's wrong. You'll be able to follow progress and reply on the ticket page." />
+        <x-ui.page-header title="Report an issue"
+            description="Tell the support team what's wrong. You'll be able to follow progress and reply on the ticket page." />
     </div>
 
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">

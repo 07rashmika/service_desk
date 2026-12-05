@@ -33,6 +33,8 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertSee('Nimal')
             ->assertSee('Customer')
+            ->assertSee('aria-label="Create new ticket"', false)
+            ->assertDontSee('Report an issue')
             ->assertSee('No tickets yet');
     }
 

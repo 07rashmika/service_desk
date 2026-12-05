@@ -5,8 +5,10 @@ namespace Tests\Feature\Support;
 use App\Enums\RoleName;
 use App\Enums\TicketState;
 use App\Models\Ticket;
+use App\Models\TicketAttachment;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\Concerns\CreatesTicketUsers;
 use Tests\TestCase;
 
@@ -22,6 +24,7 @@ class SupportTicketPageTest extends TestCase
 
         $this->withoutVite();
         $this->setUpTicketReferenceData();
+        Storage::fake('local');
         $this->technician = $this->supportAgent();
     }
 
@@ -69,6 +72,44 @@ class SupportTicketPageTest extends TestCase
             ->get(route('support.tickets.show', $ticket))
             ->assertSee($requester->email)
             ->assertSee('+94 77 123 4567');
+    }
+
+    public function test_project_leaders_can_view_ticket_images_and_resources_on_first_open(): void
+    {
+        $requester = $this->employee();
+        $ticket = Ticket::factory()->for($requester, 'creator')->create();
+        $image = TicketAttachment::factory()->for($ticket)->create([
+            'user_id' => $requester->id,
+            'original_name' => 'error-screen.png',
+        ]);
+        $document = TicketAttachment::factory()->for($ticket)->create([
+            'user_id' => $requester->id,
+            'original_name' => 'setup-guide.pdf',
+            'mime_type' => 'application/pdf',
+            'path' => 'attachments/setup-guide.pdf',
+        ]);
+
+        Storage::disk('local')->put($image->path, 'fake image contents');
+        Storage::disk('local')->put($document->path, 'fake pdf contents');
+
+        $this->actingAs($this->technician)
+            ->get(route('support.tickets.show', $ticket))
+            ->assertOk()
+            ->assertSee('Attachments')
+            ->assertSee('error-screen.png')
+            ->assertSee(route('attachments.show', [$image, 'inline' => 1]), false)
+            ->assertSee('setup-guide.pdf')
+            ->assertSee(route('attachments.show', $document), false);
+
+        $this->actingAs($this->technician)
+            ->get(route('attachments.show', [$image, 'inline' => 1]))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/png');
+
+        $this->actingAs($this->technician)
+            ->get(route('attachments.show', $document))
+            ->assertOk()
+            ->assertDownload('setup-guide.pdf');
     }
 
     public function test_employees_cannot_open_the_support_view(): void

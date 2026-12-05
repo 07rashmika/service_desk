@@ -9,13 +9,7 @@
 <x-layouts.app title="Dashboard">
     <x-ui.page-header :eyebrow="$user->primaryRole()?->label()"
         :title="$greeting.', '.str($user->name)->before(' ')"
-        description="Here's what's happening with your IT requests.">
-        @can('create', \App\Models\Ticket::class)
-            <x-slot:actions>
-                <x-ui.button :href="route('tickets.create')" icon="add">Report an issue</x-ui.button>
-            </x-slot:actions>
-        @endcan
-    </x-ui.page-header>
+        description="Here's what's happening with your support requests." />
 
     <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <x-ui.stat-card label="Open tickets" :value="$stats['open']" icon="confirmation_number" :href="route('tickets.index', ['tab' => 'open'])">
@@ -86,9 +80,7 @@
         @if ($recentTickets->isEmpty())
             <x-ui.card :padding="false">
                 <x-ui.empty-state icon="confirmation_number" title="No tickets yet"
-                    description="When something isn't working, report it here and the IT team will pick it up.">
-                    <x-ui.button :href="route('tickets.create')" icon="add">Report an issue</x-ui.button>
-                </x-ui.empty-state>
+                    description="When something isn't working, report it here and the IT team will pick it up." />
             </x-ui.card>
         @else
             <x-ui.table>

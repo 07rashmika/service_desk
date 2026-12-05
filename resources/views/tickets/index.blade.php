@@ -3,9 +3,6 @@
         <x-slot:meta>
             <span class="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-xs font-medium text-slate-600">{{ $tabs[0]['count'] }} total</span>
         </x-slot:meta>
-        <x-slot:actions>
-            <x-ui.button :href="route('tickets.create')" icon="add">New Ticket</x-ui.button>
-        </x-slot:actions>
     </x-ui.page-header>
 
     <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -68,9 +65,7 @@
                     </x-ui.empty-state>
                 @else
                     <x-ui.empty-state icon="confirmation_number" title="No tickets yet"
-                        description="When something isn't working, report it here and the IT team will pick it up.">
-                        <x-ui.button :href="route('tickets.create')" icon="add">Report an issue</x-ui.button>
-                    </x-ui.empty-state>
+                        description="When something isn't working, report it here and the IT team will pick it up." />
                 @endif
             </x-ui.card>
         @else

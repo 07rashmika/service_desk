@@ -98,9 +98,19 @@
         </x-ui.alert>
     @endif
 
+    @if ($ticket->attachments->isNotEmpty())
+        <x-ui.card title="Attachments">
+            <div class="flex flex-wrap gap-2">
+                @foreach ($ticket->attachments as $attachment)
+                    <x-ticket.attachment-chip :attachment="$attachment" />
+                @endforeach
+            </div>
+        </x-ui.card>
+    @endif
+
     <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <div class="flex min-w-0 flex-col gap-4 lg:col-span-2">
-            <x-ticket.activity :ticket="$ticket" :timeline="$timeline" />
+            <x-ticket.activity :ticket="$ticket" :timeline="$timeline" :show-original-attachments="false" />
 
             @if ($user->can('comment', $ticket) || $user->can('addInternalNote', $ticket))
                 <section id="reply" class="scroll-mt-20 rounded-lg border border-slate-200 bg-white"

@@ -111,6 +111,13 @@
         </main>
     </div>
 
+    @if (auth()->user()?->primaryRole() === \App\Enums\RoleName::Customer)
+        <a href="{{ route('tickets.create') }}" aria-label="Create new ticket" title="Create new ticket"
+            class="fixed right-6 bottom-6 z-40 inline-flex size-14 items-center justify-center rounded-full bg-primary-600 text-white shadow-modal transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2">
+            <x-ui.icon name="add" class="text-[24px]" />
+        </a>
+    @endif
+
     <x-ui.image-viewer />
 
     {{-- Live notification pop-ups --}}

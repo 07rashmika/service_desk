@@ -96,7 +96,9 @@ class TicketListTest extends TestCase
     {
         $this->actingAs($this->employee)
             ->get(route('tickets.index'))
-            ->assertSee('No tickets yet');
+            ->assertSee('No tickets yet')
+            ->assertSee('aria-label="Create new ticket"', false)
+            ->assertDontSee('Report an issue');
 
         $this->actingAs($this->employee)
             ->get(route('tickets.index', ['search' => 'nothing matches this']))
