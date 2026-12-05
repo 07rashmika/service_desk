@@ -1,8 +1,8 @@
 <x-layouts.guest title="Sign in">
     <div class="flex flex-col gap-6 rounded-lg border border-slate-200 bg-white p-6 shadow-popover sm:p-8">
         <div class="text-center">
-            <h1 class="text-xl font-semibold text-slate-900">Sign in to ServiceDesk</h1>
-            <p class="mt-1 text-sm text-slate-500">IT support for company employees</p>
+            <h1 class="text-xl font-semibold text-slate-900">Sign in to {{ config('app.name') }}</h1>
+            <p class="mt-1 text-sm text-slate-500">Support desk for stakeholders</p>
         </div>
 
         @if (session('status'))

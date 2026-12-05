@@ -32,11 +32,11 @@ class ManageUsersTest extends TestCase
 
     public function test_the_users_page_lists_and_filters_people(): void
     {
-        User::factory()->withRole(RoleName::Support)->create(['name' => 'Kasun Perera']);
-        User::factory()->withRole(RoleName::Employee)->create(['name' => 'Nimal Perera']);
+        User::factory()->withRole(RoleName::ProjectLeader)->create(['name' => 'Kasun Perera']);
+        User::factory()->withRole(RoleName::Customer)->create(['name' => 'Nimal Perera']);
 
         $this->actingAs($this->admin)
-            ->get(route('admin.users.index', ['role' => 'support']))
+            ->get(route('admin.users.index', ['role' => 'project_leader']))
             ->assertOk()
             ->assertSee('Kasun Perera')
             ->assertDontSee('Nimal Perera');
@@ -58,13 +58,13 @@ class ManageUsersTest extends TestCase
                 'email' => 'amaya@example.com',
                 'job_title' => 'Accountant',
                 'department_id' => $department->id,
-                'role' => 'employee',
+                'role' => 'customer',
             ])
             ->assertRedirect(route('admin.users.index'))
             ->assertSessionHas('success');
 
         $user = User::where('email', 'amaya@example.com')->sole();
-        $this->assertSame(RoleName::Employee, $user->primaryRole());
+        $this->assertSame(RoleName::Customer, $user->primaryRole());
         $this->assertTrue($user->is_active);
         $this->assertTrue($user->department->is($department));
 
@@ -78,7 +78,7 @@ class ManageUsersTest extends TestCase
     public function test_the_new_person_can_set_their_password_from_the_email(): void
     {
         Notification::fake();
-        $this->actingAs($this->admin)->post(route('admin.users.store'), ['name' => 'Amaya Silva', 'email' => 'amaya@example.com', 'role' => 'employee']);
+        $this->actingAs($this->admin)->post(route('admin.users.store'), ['name' => 'Amaya Silva', 'email' => 'amaya@example.com', 'role' => 'customer']);
         $user = User::where('email', 'amaya@example.com')->sole();
         auth()->logout();
 
@@ -102,37 +102,37 @@ class ManageUsersTest extends TestCase
         User::factory()->create(['email' => 'taken@example.com']);
 
         $this->actingAs($this->admin)
-            ->post(route('admin.users.store'), ['name' => 'Someone', 'email' => 'taken@example.com', 'role' => 'employee'])
+            ->post(route('admin.users.store'), ['name' => 'Someone', 'email' => 'taken@example.com', 'role' => 'customer'])
             ->assertSessionHasErrorsIn('createUser', 'email');
     }
 
     public function test_admins_can_change_someones_details_and_role(): void
     {
-        $user = User::factory()->withRole(RoleName::Employee)->create();
+        $user = User::factory()->withRole(RoleName::Customer)->create();
 
         $this->actingAs($this->admin)
-            ->put(route('admin.users.update', $user), ['name' => 'Kasun Perera', 'email' => $user->email, 'role' => 'support', 'job_title' => 'Technician'])
+            ->put(route('admin.users.update', $user), ['name' => 'Kasun Perera', 'email' => $user->email, 'role' => 'project_leader', 'job_title' => 'Technician'])
             ->assertRedirect(route('admin.users.index'));
 
         $user->refresh();
         $this->assertSame('Kasun Perera', $user->name);
         $this->assertSame('Technician', $user->job_title);
-        $this->assertSame([RoleName::Support->value], $user->getRoleNames()->all());
+        $this->assertSame([RoleName::ProjectLeader->value], $user->getRoleNames()->all());
     }
 
     public function test_saving_from_a_filtered_list_returns_to_the_same_filters(): void
     {
-        $user = User::factory()->withRole(RoleName::Employee)->create();
+        $user = User::factory()->withRole(RoleName::Customer)->create();
 
         $this->actingAs($this->admin)
-            ->put(route('admin.users.update', [$user, 'role' => 'employee', 'page' => 2]), ['name' => $user->name, 'email' => $user->email, 'role' => 'support'])
-            ->assertRedirect(route('admin.users.index', ['role' => 'employee', 'page' => 2]));
+            ->put(route('admin.users.update', [$user, 'role' => 'customer', 'page' => 2]), ['name' => $user->name, 'email' => $user->email, 'role' => 'project_leader'])
+            ->assertRedirect(route('admin.users.index', ['role' => 'customer', 'page' => 2]));
     }
 
     public function test_admins_cannot_remove_their_own_admin_role(): void
     {
         $this->actingAs($this->admin)
-            ->put(route('admin.users.update', $this->admin), ['name' => $this->admin->name, 'email' => $this->admin->email, 'role' => 'employee'])
+            ->put(route('admin.users.update', $this->admin), ['name' => $this->admin->name, 'email' => $this->admin->email, 'role' => 'customer'])
             ->assertSessionHasErrorsIn('editUser', 'role');
 
         $this->assertSame(RoleName::Admin, $this->admin->fresh()->primaryRole());
@@ -140,7 +140,7 @@ class ManageUsersTest extends TestCase
 
     public function test_deactivating_someone_keeps_their_account_but_blocks_sign_in(): void
     {
-        $user = User::factory()->withRole(RoleName::Employee)->create();
+        $user = User::factory()->withRole(RoleName::Customer)->create();
 
         $this->actingAs($this->admin)->post(route('admin.users.deactivate', $user))->assertSessionHas('success');
         $this->assertFalse($user->fresh()->is_active);
@@ -167,7 +167,7 @@ class ManageUsersTest extends TestCase
     public function test_admins_can_send_a_password_reset_link(): void
     {
         Notification::fake();
-        $user = User::factory()->withRole(RoleName::Employee)->create();
+        $user = User::factory()->withRole(RoleName::Customer)->create();
 
         $this->actingAs($this->admin)->post(route('admin.users.password-reset', $user))->assertSessionHas('success');
 

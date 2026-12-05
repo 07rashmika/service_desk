@@ -21,7 +21,7 @@ class AuthenticationTest extends TestCase
     {
         $this->get(route('login'))
             ->assertOk()
-            ->assertSeeText('Sign in to ServiceDesk');
+            ->assertSeeText('Sign in to CustomerDesk');
     }
 
     public function test_guests_are_sent_to_the_login_page(): void

@@ -32,7 +32,7 @@ class DashboardTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Nimal')
-            ->assertSee('Employee')
+            ->assertSee('Customer')
             ->assertSee('No tickets yet');
     }
 

@@ -61,7 +61,7 @@ class AssignTicketTest extends TestCase
     public function test_tickets_can_only_go_to_active_it_staff(): void
     {
         $ticket = Ticket::factory()->create();
-        $inactiveTechnician = User::factory()->withRole(RoleName::Support)->inactive()->create();
+        $inactiveTechnician = User::factory()->withRole(RoleName::ProjectLeader)->inactive()->create();
 
         foreach ([$this->employee(), $inactiveTechnician] as $notATechnician) {
             $this->actingAs($this->technician)

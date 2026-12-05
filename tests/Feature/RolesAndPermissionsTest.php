@@ -23,7 +23,7 @@ class RolesAndPermissionsTest extends TestCase
 
     public function test_employees_can_report_issues_but_not_see_other_peoples_tickets(): void
     {
-        $employee = User::factory()->withRole(RoleName::Employee)->create();
+        $employee = User::factory()->withRole(RoleName::Customer)->create();
 
         $this->assertTrue($employee->can(PermissionName::CreateTickets));
         $this->assertTrue($employee->can(PermissionName::AddComments));
@@ -33,7 +33,7 @@ class RolesAndPermissionsTest extends TestCase
 
     public function test_support_staff_work_tickets_but_cannot_manage_users_or_settings(): void
     {
-        $support = User::factory()->withRole(RoleName::Support)->create();
+        $support = User::factory()->withRole(RoleName::ProjectLeader)->create();
 
         $this->assertTrue($support->can(PermissionName::ViewAllTickets));
         $this->assertTrue($support->can(PermissionName::ResolveTickets));
@@ -53,16 +53,39 @@ class RolesAndPermissionsTest extends TestCase
 
     public function test_reseeding_keeps_permission_changes_made_by_an_admin(): void
     {
-        Role::findByName(RoleName::Support->value)->revokePermissionTo(PermissionName::ViewReports->value);
+        Role::findByName(RoleName::ProjectLeader->value)->revokePermissionTo(PermissionName::ViewReports->value);
 
         $this->seed(RolesAndPermissionsSeeder::class);
 
-        $this->assertFalse(Role::findByName(RoleName::Support->value)->hasPermissionTo(PermissionName::ViewReports->value));
+        $this->assertFalse(Role::findByName(RoleName::ProjectLeader->value)->hasPermissionTo(PermissionName::ViewReports->value));
+    }
+
+    public function test_reseeding_migrates_legacy_role_names_and_preserves_assignments(): void
+    {
+        $customer = User::factory()->create();
+        $legacyCustomerRole = Role::create(['name' => 'employee', 'guard_name' => 'web']);
+        $legacyCustomerRole->givePermissionTo(PermissionName::CreateTickets->value);
+        $customer->assignRole($legacyCustomerRole);
+        Role::findByName(RoleName::Customer->value)->delete();
+
+        $projectLeader = User::factory()->create();
+        $legacyProjectLeaderRole = Role::create(['name' => 'support', 'guard_name' => 'web']);
+        $legacyProjectLeaderRole->givePermissionTo(PermissionName::ViewAllTickets->value);
+        $projectLeader->assignRole($legacyProjectLeaderRole);
+
+        $this->seed(RolesAndPermissionsSeeder::class);
+
+        $this->assertSame(RoleName::Customer, $customer->fresh()->primaryRole());
+        $this->assertTrue($customer->fresh()->can(PermissionName::CreateTickets));
+        $this->assertSame(RoleName::ProjectLeader, $projectLeader->fresh()->primaryRole());
+        $this->assertTrue($projectLeader->fresh()->can(PermissionName::ViewAllTickets));
+        $this->assertDatabaseMissing('roles', ['name' => 'employee', 'guard_name' => 'web']);
+        $this->assertDatabaseMissing('roles', ['name' => 'support', 'guard_name' => 'web']);
     }
 
     public function test_primary_role_prefers_the_most_privileged_role(): void
     {
-        $user = User::factory()->withRole(RoleName::Employee)->withRole(RoleName::Admin)->create();
+        $user = User::factory()->withRole(RoleName::Customer)->withRole(RoleName::Admin)->create();
 
         $this->assertSame(RoleName::Admin, $user->primaryRole());
         $this->assertNull(User::factory()->create()->primaryRole());

@@ -1,6 +1,6 @@
 <x-layouts.app title="Style guide">
     <x-ui.page-header eyebrow="Design system" title="Style guide"
-        description="Every ServiceDesk component with sample data. Compare against the Stitch designs before building a page.">
+        description="Every Customer Desk component with sample data. Compare against the Stitch designs before building a page.">
         <x-slot:actions>
             <x-ui.button variant="secondary" icon="download">Export CSV</x-ui.button>
             <x-ui.button icon="add">New Ticket</x-ui.button>
@@ -283,8 +283,8 @@
             </x-ui.field>
             <x-ui.field label="Role" required>
                 <div class="flex flex-col gap-2">
-                    <x-ui.radio-card name="role" value="employee" label="Employee" description="Can create and track their own tickets." checked />
-                    <x-ui.radio-card name="role" value="support" label="IT Support" description="Handles and resolves tickets." />
+                    <x-ui.radio-card name="role" value="customer" label="Customer" description="Can create and track their own tickets." checked />
+                    <x-ui.radio-card name="role" value="project_leader" label="Project Leader" description="Responsible for leading and managing projects." />
                     <x-ui.radio-card name="role" value="admin" label="Admin" description="Full system management." />
                 </div>
             </x-ui.field>

@@ -2,7 +2,7 @@
 
 @php
     $errorBag = $errors->getBag($bag);
-    $currentRole = old('role', $user?->primaryRole()?->value ?? \App\Enums\RoleName::Employee->value);
+    $currentRole = old('role', $user?->primaryRole()?->value ?? \App\Enums\RoleName::Customer->value);
 @endphp
 
 {{-- Fields for adding or editing a user. Errors come from the given bag. --}}

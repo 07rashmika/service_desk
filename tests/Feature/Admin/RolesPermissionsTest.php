@@ -28,10 +28,10 @@ class RolesPermissionsTest extends TestCase
     public function test_the_grid_shows_the_selected_roles_permissions(): void
     {
         $this->actingAs($this->admin)
-            ->get(route('admin.roles.index', ['role' => 'support']))
+            ->get(route('admin.roles.index', ['role' => 'project_leader']))
             ->assertOk()
             ->assertSee('Assign &amp; reassign tickets', false)
-            ->assertViewHas('selected', RoleName::Support);
+            ->assertViewHas('selected', RoleName::ProjectLeader);
     }
 
     public function test_admins_can_change_what_a_role_can_do(): void
@@ -39,13 +39,13 @@ class RolesPermissionsTest extends TestCase
         $support = $this->supportAgent();
         $this->assertTrue($support->can(PermissionName::AssignTickets));
 
-        $keep = collect(RoleName::Support->defaultPermissions())
+        $keep = collect(RoleName::ProjectLeader->defaultPermissions())
             ->reject(fn (PermissionName $permission): bool => $permission === PermissionName::AssignTickets)
             ->map->value->values()->all();
 
         $this->actingAs($this->admin)
-            ->put(route('admin.roles.update', 'support'), ['permissions' => $keep])
-            ->assertRedirect(route('admin.roles.index', ['role' => 'support']));
+            ->put(route('admin.roles.update', 'project_leader'), ['permissions' => $keep])
+            ->assertRedirect(route('admin.roles.index', ['role' => 'project_leader']));
 
         $this->assertFalse($support->fresh()->can(PermissionName::AssignTickets));
         $this->assertTrue($support->fresh()->can(PermissionName::ViewAllTickets));
@@ -64,7 +64,7 @@ class RolesPermissionsTest extends TestCase
     public function test_unknown_permissions_are_rejected(): void
     {
         $this->actingAs($this->admin)
-            ->put(route('admin.roles.update', 'support'), ['permissions' => ['launch.rockets']])
+            ->put(route('admin.roles.update', 'project_leader'), ['permissions' => ['launch.rockets']])
             ->assertSessionHasErrors('permissions.0');
     }
 }

@@ -19,12 +19,12 @@ trait CreatesTicketUsers
 
     protected function employee(): User
     {
-        return User::factory()->withRole(RoleName::Employee)->create();
+        return User::factory()->withRole(RoleName::Customer)->create();
     }
 
     protected function supportAgent(): User
     {
-        return User::factory()->withRole(RoleName::Support)->create();
+        return User::factory()->withRole(RoleName::ProjectLeader)->create();
     }
 
     protected function admin(): User

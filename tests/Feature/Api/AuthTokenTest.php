@@ -25,7 +25,7 @@ class AuthTokenTest extends TestCase
         $response = $this->postJson(route('api.v1.auth.token'), ['email' => $user->email, 'password' => 'password', 'device_name' => 'Postman'])
             ->assertCreated()
             ->assertJsonPath('token_type', 'Bearer')
-            ->assertJsonPath('user.role', 'employee')
+            ->assertJsonPath('user.role', 'customer')
             ->assertJsonStructure(['token', 'expires_at', 'user' => ['id', 'name', 'email', 'permissions']]);
 
         $this->withToken($response->json('token'))

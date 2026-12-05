@@ -7,6 +7,6 @@
         <circle cx="16" cy="16" r="3" fill="white" />
     </svg>
     @if ($showText)
-        <span class="text-base font-semibold tracking-tight text-slate-900">Service<span class="text-primary-600">Desk</span></span>
+        <span class="text-base font-semibold tracking-tight text-slate-900">Customer<span class="text-primary-600">Desk</span></span>
     @endif
 </span>

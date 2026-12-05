@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 
 /**
- * Everyone who can be given tickets (IT Support and Admin), with their workload.
+ * Everyone who can be given tickets (Project Leader and Admin), with their workload.
  */
 class TechnicianController extends Controller
 {

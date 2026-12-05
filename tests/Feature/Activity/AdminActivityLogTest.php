@@ -30,22 +30,22 @@ class AdminActivityLogTest extends TestCase
 
     public function test_changing_a_users_role_is_recorded_with_before_and_after(): void
     {
-        $user = User::factory()->withRole(RoleName::Employee)->create();
+        $user = User::factory()->withRole(RoleName::Customer)->create();
 
-        $this->actingAs($this->admin)->put(route('admin.users.update', $user), ['name' => $user->name, 'email' => $user->email, 'role' => 'support']);
+        $this->actingAs($this->admin)->put(route('admin.users.update', $user), ['name' => $user->name, 'email' => $user->email, 'role' => 'project_leader']);
 
         $entry = ActivityLog::query()->forSubject($user)->where('event', 'user.updated')->sole();
         $this->assertTrue($entry->user->is($this->admin));
-        $this->assertSame(['role' => ['old' => 'Employee', 'new' => 'IT Support']], $entry->changes());
+        $this->assertSame(['role' => ['old' => 'Customer', 'new' => 'Project Leader']], $entry->changes());
     }
 
     public function test_permission_changes_record_what_was_added_and_removed(): void
     {
-        $keep = collect(RoleName::Support->defaultPermissions())
+        $keep = collect(RoleName::ProjectLeader->defaultPermissions())
             ->reject(fn (PermissionName $permission): bool => $permission === PermissionName::ViewReports)
             ->map->value->push(PermissionName::ExportReports->value)->values()->all();
 
-        $this->actingAs($this->admin)->put(route('admin.roles.update', 'support'), ['permissions' => $keep]);
+        $this->actingAs($this->admin)->put(route('admin.roles.update', 'project_leader'), ['permissions' => $keep]);
 
         $entry = ActivityLog::query()->where('event', 'role.permissions_changed')->sole();
         $this->assertSame(['removed' => ['old' => [PermissionName::ViewReports->value], 'new' => null], 'added' => ['old' => null, 'new' => [PermissionName::ExportReports->value]]], $entry->changes());

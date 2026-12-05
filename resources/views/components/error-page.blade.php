@@ -17,7 +17,7 @@
             @if (! $minimal && auth()->check())
                 <x-ui.button :href="route('dashboard')" icon="home">Go to dashboard</x-ui.button>
             @else
-                <x-ui.button :href="url('/')" icon="home">Go to ServiceDesk</x-ui.button>
+                <x-ui.button :href="url('/')" icon="home">Go to {{ config('app.name') }}</x-ui.button>
             @endif
         </div>
     </div>

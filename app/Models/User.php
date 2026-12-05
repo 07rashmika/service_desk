@@ -92,7 +92,7 @@ class User extends Authenticatable
     {
         $roleNames = $this->getRoleNames();
 
-        foreach ([RoleName::Admin, RoleName::Support, RoleName::Employee] as $role) {
+        foreach ([RoleName::Admin, RoleName::ProjectLeader, RoleName::Customer] as $role) {
             if ($roleNames->contains($role->value)) {
                 return $role;
             }
@@ -102,13 +102,13 @@ class User extends Authenticatable
     }
 
     /**
-     * Active IT staff who can be given tickets: anyone with the IT Support or Admin role.
+     * Active staff who can be given tickets: anyone with the Project Leader or Admin role.
      *
      * @param  Builder<self>  $query
      */
     #[Scope]
     protected function technicians(Builder $query): void
     {
-        $query->role([RoleName::Support->value, RoleName::Admin->value])->where('is_active', true);
+        $query->role([RoleName::ProjectLeader->value, RoleName::Admin->value])->where('is_active', true);
     }
 }

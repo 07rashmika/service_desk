@@ -49,7 +49,7 @@ class UserController extends Controller
             'users' => $users,
             'stats' => [
                 'active' => User::query()->where('is_active', true)->count(),
-                'support' => User::query()->role(RoleName::Support->value)->where('is_active', true)->count(),
+                'projectLeaders' => User::query()->role(RoleName::ProjectLeader->value)->where('is_active', true)->count(),
                 'admins' => User::query()->role(RoleName::Admin->value)->where('is_active', true)->count(),
                 'inactive' => User::query()->where('is_active', false)->count(),
             ],

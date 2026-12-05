@@ -96,7 +96,7 @@ class RouteProtectionTest extends TestCase
             'category' => TicketCategory::factory()->create()->id,
             'priority' => TicketPriority::factory()->create()->id,
             'status' => TicketStatus::query()->firstOrFail()->id,
-            'role' => 'support',
+            'role' => 'project_leader',
         ];
 
         $routes = collect($this->routesToCheck())

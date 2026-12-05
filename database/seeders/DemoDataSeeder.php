@@ -122,21 +122,21 @@ class DemoDataSeeder extends Seeder
 
         $admin = $this->demoUser('Sarah Jenkins', 'admin@servicedesk.test', 'System Administrator', $departments['IT Operations'], RoleName::Admin);
         $technicians = collect([
-            $this->demoUser('Kasun Perera', 'support@servicedesk.test', 'IT Support Specialist', $departments['IT Operations'], RoleName::Support),
-            $this->demoUser('Marcus Chen', 'marcus.chen@servicedesk.test', 'IT Support Specialist', $departments['IT Operations'], RoleName::Support),
-            $this->demoUser('Elena Rostova', 'elena.rostova@servicedesk.test', 'Network Engineer', $departments['IT Operations'], RoleName::Support),
-            $this->demoUser('Kenji Sato', 'kenji.sato@servicedesk.test', 'IT Support Technician', $departments['IT Operations'], RoleName::Support),
+            $this->demoUser('Kasun Perera', 'support@servicedesk.test', 'IT Support Specialist', $departments['IT Operations'], RoleName::ProjectLeader),
+            $this->demoUser('Marcus Chen', 'marcus.chen@servicedesk.test', 'IT Support Specialist', $departments['IT Operations'], RoleName::ProjectLeader),
+            $this->demoUser('Elena Rostova', 'elena.rostova@servicedesk.test', 'Network Engineer', $departments['IT Operations'], RoleName::ProjectLeader),
+            $this->demoUser('Kenji Sato', 'kenji.sato@servicedesk.test', 'IT Support Technician', $departments['IT Operations'], RoleName::ProjectLeader),
         ]);
-        $demoEmployee = $this->demoUser('Nimal Perera', 'employee@servicedesk.test', 'Product Designer', $departments['Product & Design'], RoleName::Employee);
+        $demoEmployee = $this->demoUser('Nimal Perera', 'employee@servicedesk.test', 'Product Designer', $departments['Product & Design'], RoleName::Customer);
 
         $otherDepartments = $departments->except('IT Operations')->values();
         $employees = User::factory()
-            ->withRole(RoleName::Employee)
+            ->withRole(RoleName::Customer)
             ->count(15)
             ->sequence(fn ($sequence) => ['department_id' => $otherDepartments[$sequence->index % $otherDepartments->count()]])
             ->create()
             ->push($demoEmployee);
-        User::factory()->withRole(RoleName::Employee)->inactive()->create(['department_id' => $otherDepartments->first()]);
+        User::factory()->withRole(RoleName::Customer)->inactive()->create(['department_id' => $otherDepartments->first()]);
 
         $issueIndex = 0;
 

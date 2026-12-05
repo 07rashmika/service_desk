@@ -45,11 +45,11 @@ class NavigationTest extends TestCase
         $this->registerRoute('/tickets', 'tickets.index');
         $this->registerRoute('/support/tickets', 'support.tickets.index');
 
-        $this->actingAs(User::factory()->withRole(RoleName::Employee)->create());
+        $this->actingAs(User::factory()->withRole(RoleName::Customer)->create());
         $this->assertContains('My Tickets', $this->visibleLabels());
         $this->assertNotContains('Ticket Queue', $this->visibleLabels());
 
-        $this->actingAs(User::factory()->withRole(RoleName::Support)->create());
+        $this->actingAs(User::factory()->withRole(RoleName::ProjectLeader)->create());
         $this->assertContains('Ticket Queue', $this->visibleLabels());
     }
 }

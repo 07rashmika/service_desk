@@ -78,7 +78,7 @@ class SupportTicketActionController extends Controller
     }
 
     /**
-     * Validation rule: the chosen user must be an active technician (IT Support or Admin).
+     * Validation rule: the chosen user must be an active technician (Project Leader or Admin).
      */
     public static function technicianRule(): Closure
     {

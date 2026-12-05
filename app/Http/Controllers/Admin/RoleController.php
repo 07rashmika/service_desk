@@ -26,7 +26,7 @@ class RoleController extends Controller
 
     public function index(Request $request): View
     {
-        $selected = RoleName::tryFrom((string) $request->query('role')) ?? RoleName::Support;
+        $selected = RoleName::tryFrom((string) $request->query('role')) ?? RoleName::ProjectLeader;
 
         $roles = Role::query()->withCount('users')->with('permissions')->get()->keyBy('name');
 

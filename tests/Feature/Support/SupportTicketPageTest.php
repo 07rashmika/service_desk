@@ -50,7 +50,7 @@ class SupportTicketPageTest extends TestCase
 
     public function test_other_technicians_see_who_is_working_on_the_ticket(): void
     {
-        $colleague = User::factory()->withRole(RoleName::Support)->create(['name' => 'Elena Rostova']);
+        $colleague = User::factory()->withRole(RoleName::ProjectLeader)->create(['name' => 'Elena Rostova']);
         $ticket = Ticket::factory()->inState(TicketState::InProgress, $colleague)->create();
 
         $this->actingAs($this->technician)

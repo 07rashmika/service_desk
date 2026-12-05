@@ -1,8 +1,8 @@
 <x-layouts.app title="Technicians">
     <x-ui.page-header eyebrow="IT team" title="Technicians"
-        description="Everyone who can be given tickets: people with the IT Support or Admin role. To add a technician, give someone the IT Support role on the Users page.">
+        description="Everyone who can be given tickets: people with the Project Leader or Admin role. To add a technician, give someone the Project Leader role on the Users page.">
         <x-slot:actions>
-            <x-ui.button variant="secondary" icon="group" :href="route('admin.users.index', ['role' => 'support'])">Manage in Users</x-ui.button>
+            <x-ui.button variant="secondary" icon="group" :href="route('admin.users.index', ['role' => 'project_leader'])">Manage in Users</x-ui.button>
         </x-slot:actions>
     </x-ui.page-header>
 
@@ -15,7 +15,7 @@
 
     @if ($technicians->isEmpty())
         <x-ui.card :padding="false">
-            <x-ui.empty-state icon="engineering" title="No technicians yet" description="Give someone the IT Support role to see them here." />
+            <x-ui.empty-state icon="engineering" title="No technicians yet" description="Give someone the Project Leader role to see them here." />
         </x-ui.card>
     @else
         <x-ui.table>

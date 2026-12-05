@@ -1,5 +1,5 @@
 @php
-    $roleColors = ['employee' => 'slate', 'support' => 'primary', 'admin' => 'violet'];
+    $roleColors = ['customer' => 'slate', 'project_leader' => 'primary', 'admin' => 'violet'];
     $listQuery = request()->only(['search', 'role', 'department', 'status', 'page']);
 @endphp
 
@@ -13,7 +13,7 @@
 
     <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <x-ui.stat-card label="Active staff" :value="$stats['active']" icon="group" :href="route('admin.users.index', ['status' => 'active'])" />
-        <x-ui.stat-card label="IT Support" :value="$stats['support']" icon="support_agent" :href="route('admin.technicians.index')" />
+        <x-ui.stat-card label="Project Leaders" :value="$stats['projectLeaders']" icon="support_agent" :href="route('admin.technicians.index')" />
         <x-ui.stat-card label="Admins" :value="$stats['admins']" icon="admin_panel_settings" :href="route('admin.users.index', ['role' => 'admin'])" />
         <x-ui.stat-card label="Inactive accounts" :value="$stats['inactive']" icon="person_off" :tone="$stats['inactive'] > 0 ? 'warning' : 'default'"
             :href="route('admin.users.index', ['status' => 'inactive'])" />

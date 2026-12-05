@@ -7,15 +7,15 @@ namespace App\Enums;
  */
 enum RoleName: string
 {
-    case Employee = 'employee';
-    case Support = 'support';
+    case Customer = 'customer';
+    case ProjectLeader = 'project_leader';
     case Admin = 'admin';
 
     public function label(): string
     {
         return match ($this) {
-            self::Employee => 'Employee',
-            self::Support => 'IT Support',
+            self::Customer => 'Customer',
+            self::ProjectLeader => 'Project Leader',
             self::Admin => 'Admin',
         };
     }
@@ -23,8 +23,8 @@ enum RoleName: string
     public function description(): string
     {
         return match ($this) {
-            self::Employee => 'Can create and track their own tickets.',
-            self::Support => 'Handles, assigns and resolves tickets.',
+            self::Customer => 'Can create and track their own tickets.',
+            self::ProjectLeader => 'Responsible for leading and managing projects.',
             self::Admin => 'Full system management.',
         };
     }
@@ -37,12 +37,12 @@ enum RoleName: string
     public function defaultPermissions(): array
     {
         return match ($this) {
-            self::Employee => [
+            self::Customer => [
                 PermissionName::CreateTickets,
                 PermissionName::ViewOwnTickets,
                 PermissionName::AddComments,
             ],
-            self::Support => [
+            self::ProjectLeader => [
                 PermissionName::CreateTickets,
                 PermissionName::ViewOwnTickets,
                 PermissionName::ViewAllTickets,

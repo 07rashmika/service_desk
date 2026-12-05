@@ -22,7 +22,7 @@ class ErrorPagesTest extends TestCase
         $this->get('/this-page-does-not-exist')
             ->assertNotFound()
             ->assertSeeText('Page not found')
-            ->assertSeeText('Go to ServiceDesk');
+            ->assertSeeText('Go to Customer Desk');
     }
 
     public function test_signed_in_users_see_the_404_page_inside_the_app(): void
