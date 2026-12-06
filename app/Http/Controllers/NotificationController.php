@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\View\Components\Layouts\NotificationBell;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -49,5 +50,19 @@ class NotificationController extends Controller
         $request->user()->unreadNotifications()->update(['read_at' => now()]);
 
         return back()->with('success', 'All notifications marked as read.');
+    }
+
+    public function feed(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        return response()->json([
+            'unreadCount' => $user->unreadNotifications()->count(),
+            'items' => $user->notifications()
+                ->limit(NotificationBell::LATEST)
+                ->get()
+                ->map(fn (DatabaseNotification $notification): array => NotificationBell::present($notification))
+                ->all(),
+        ]);
     }
 }

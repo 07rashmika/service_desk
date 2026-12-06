@@ -32,11 +32,11 @@ class TicketTest extends TestCase
     public function test_ticket_belongs_to_its_lookups_creator_and_assignee(): void
     {
         $technician = User::factory()->create();
-        $ticket = Ticket::factory()->inState(TicketState::Assigned, $technician)->create();
+        $ticket = Ticket::factory()->inState(TicketState::InProgress, $technician)->create();
 
         $this->assertTrue($ticket->creator->is(User::find($ticket->created_by)));
         $this->assertTrue($ticket->assignee->is($technician));
-        $this->assertSame(TicketState::Assigned, $ticket->status->slug);
+        $this->assertSame(TicketState::InProgress, $ticket->status->slug);
         $this->assertNotNull($ticket->category);
         $this->assertNotNull($ticket->priority);
         $this->assertTrue($technician->assignedTickets->contains($ticket));
@@ -53,14 +53,14 @@ class TicketTest extends TestCase
         $this->assertCount(2, $ticket->assignments);
     }
 
-    public function test_new_ticket_is_open_and_unassigned_with_a_due_date_from_its_priority(): void
+    public function test_new_ticket_is_open_and_routed_to_project_leader_with_a_due_date_from_its_priority(): void
     {
         $this->freezeSecond();
 
         $ticket = Ticket::factory()->create();
 
         $this->assertSame(TicketState::Open, $ticket->status->slug);
-        $this->assertNull($ticket->assigned_to);
+        $this->assertSame($ticket->project->project_leader_id, $ticket->assigned_to);
         $this->assertTrue($ticket->due_at->equalTo(now()->addHours($ticket->priority->resolution_hours)));
     }
 

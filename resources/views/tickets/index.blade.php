@@ -82,6 +82,9 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <x-ticket.status-badge :status="$ticket->status" />
                                 <x-ticket.priority-badge :priority="$ticket->priority" />
+                                @if ($ticket->project)
+                                    <span class="text-xs font-medium text-slate-600">{{ $ticket->project->name }}</span> ·
+                                @endif
                                 <span class="text-xs text-slate-500">{{ $ticket->category->name }}</span>
                             </div>
                         </a>
@@ -108,6 +111,9 @@
                                 {{ $ticket->title }}
                             </a>
                             <p class="flex items-center gap-1.5 text-xs text-slate-500">
+                                @if ($ticket->project)
+                                    <span class="font-medium text-slate-600">{{ $ticket->project->name }}</span> ·
+                                @endif
                                 {{ $ticket->category->name }}
                                 @if ($ticket->state() === \App\Enums\TicketState::WaitingForUser)
                                     · <span class="inline-flex items-center gap-0.5 font-medium text-orange-700"><x-ui.icon name="reply" class="text-[14px]" /> Reply needed</span>

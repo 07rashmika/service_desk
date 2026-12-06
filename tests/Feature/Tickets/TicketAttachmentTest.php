@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Tickets;
 
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketAttachment;
 use App\Models\TicketComment;
@@ -17,6 +18,8 @@ class TicketAttachmentTest extends TestCase
 
     protected User $employee;
 
+    protected User $leader;
+
     protected Ticket $ticket;
 
     protected function setUp(): void
@@ -26,7 +29,9 @@ class TicketAttachmentTest extends TestCase
         $this->setUpTicketReferenceData();
         Storage::fake('local');
         $this->employee = $this->employee();
-        $this->ticket = Ticket::factory()->for($this->employee, 'creator')->create();
+        $this->leader = $this->supportAgent();
+        $project = Project::factory()->ledBy($this->leader)->create();
+        $this->ticket = Ticket::factory()->for($project)->for($this->employee, 'creator')->create();
     }
 
     /**
@@ -88,7 +93,8 @@ class TicketAttachmentTest extends TestCase
         $attachment = $this->storedAttachment(['ticket_comment_id' => $note->id]);
 
         $this->actingAs($this->employee)->get(route('attachments.show', $attachment))->assertForbidden();
-        $this->actingAs($this->supportAgent())->get(route('attachments.show', $attachment))->assertOk();
+        $this->actingAs($this->leader)->get(route('attachments.show', $attachment))->assertOk();
+        $this->actingAs($this->supportAgent())->get(route('attachments.show', $attachment))->assertForbidden();
     }
 
     public function test_missing_files_return_not_found(): void

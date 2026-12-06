@@ -5,8 +5,9 @@ namespace App\Http\Controllers;
 use App\Enums\RoleName;
 use App\Enums\TicketState;
 use App\Http\Controllers\Support\SupportTicketController;
+use App\Models\Builders\TicketBuilder;
+use App\Models\Project;
 use App\Models\Ticket;
-use App\Models\TicketPriority;
 use App\Models\User;
 use App\Reports\TicketReport;
 use Illuminate\Contracts\View\View;
@@ -44,6 +45,7 @@ class DashboardController extends Controller
         $waitingTickets = $myTickets()
             ->inStates(TicketState::WaitingForUser)
             ->with([
+                'project',
                 'status',
                 'priority',
                 'category',
@@ -61,14 +63,14 @@ class DashboardController extends Controller
         return view('dashboard', [
             'user' => $user,
             'stats' => [
-                'open' => $myTickets()->inStates(TicketState::Open, TicketState::Assigned)->count(),
+                'open' => $myTickets()->inStates(TicketState::Open)->count(),
                 'inProgress' => $myTickets()->inStates(TicketState::InProgress)->count(),
                 'waiting' => $myTickets()->inStates(TicketState::WaitingForUser)->count(),
                 'resolvedThisMonth' => $myTickets()->where('resolved_at', '>=', now()->startOfMonth())->count(),
             ],
             'waitingTickets' => $waitingTickets,
             'recentTickets' => $myTickets()
-                ->with(['status', 'priority', 'category', 'assignee'])
+                ->with(['project', 'status', 'priority', 'category', 'assignee'])
                 ->latest('updated_at')
                 ->orderByDesc('id')
                 ->limit(5)
@@ -78,46 +80,49 @@ class DashboardController extends Controller
     }
 
     /**
-     * The support dashboard: the technician's workload, the unassigned queue,
+     * The support dashboard: the project leader's projects, their active tickets,
      * and how many tickets they resolved each day this week.
      */
     protected function supportDashboard(User $user): View
     {
         $myActiveTickets = fn () => Ticket::query()
+            ->forProjectsLedBy($user)
             ->inStates(...SupportTicketController::ACTIVE_STATES)
             ->where('assigned_to', $user->id);
 
         $resolvedPerDay = Ticket::query()
+            ->forProjectsLedBy($user)
             ->where('assigned_to', $user->id)
             ->where('resolved_at', '>=', now()->subDays(6)->startOfDay())
             ->pluck('resolved_at')
             ->countBy(fn ($resolvedAt): string => $resolvedAt->toDateString());
 
+        $ledProjects = $user->ledProjects()
+            ->withCount([
+                'customers',
+                'tickets as active_tickets_count' => fn (TicketBuilder $query) => $query->inStates(...SupportTicketController::ACTIVE_STATES),
+            ])
+            ->orderBy('name')
+            ->get();
+
         return view('support.dashboard', [
             'user' => $user,
             'stats' => [
-                'unassigned' => Ticket::query()->inStates(TicketState::Open)->whereNull('assigned_to')->count(),
+                'projects' => $ledProjects->count(),
                 'mine' => $myActiveTickets()->count(),
                 'dueToday' => $myActiveTickets()
-                    ->inStates(TicketState::Assigned, TicketState::InProgress)
+                    ->inStates(TicketState::Open, TicketState::InProgress)
                     ->whereBetween('due_at', [now(), now()->endOfDay()])
                     ->count(),
-                'overdue' => Ticket::query()->overdue()->where('assigned_to', $user->id)->count(),
+                'overdue' => Ticket::query()->forProjectsLedBy($user)->overdue()->where('assigned_to', $user->id)->count(),
             ],
             'myTickets' => $myActiveTickets()
-                ->with(['status', 'priority', 'category', 'creator'])
+                ->with(['project', 'status', 'priority', 'category', 'creator'])
                 ->orderByRaw('due_at is null')
                 ->orderBy('due_at')
                 ->limit(6)
                 ->get(),
-            'unassignedTickets' => Ticket::query()
-                ->inStates(TicketState::Open)
-                ->whereNull('assigned_to')
-                ->with(['status', 'priority', 'category', 'creator.department'])
-                ->orderByDesc(TicketPriority::query()->select('level')->whereColumn('ticket_priorities.id', 'tickets.priority_id'))
-                ->oldest()
-                ->limit(5)
-                ->get(),
+            'ledProjects' => $ledProjects,
             'resolvedPerDay' => collect(range(6, 0))->map(fn (int $daysAgo): array => [
                 'label' => now()->subDays($daysAgo)->format('D'),
                 'date' => now()->subDays($daysAgo)->format('M j'),
@@ -144,7 +149,7 @@ class DashboardController extends Controller
             'technicians' => $report->technicians()->take(5),
             'attention' => [
                 'overdue' => Ticket::query()->overdue()->count(),
-                'unassigned' => Ticket::query()->inStates(TicketState::Open)->whereNull('assigned_to')->count(),
+                'projects' => Project::query()->count(),
                 'waiting' => Ticket::query()->inStates(TicketState::WaitingForUser)->count(),
             ],
         ]);

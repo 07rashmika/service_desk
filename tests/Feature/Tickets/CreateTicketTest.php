@@ -3,6 +3,7 @@
 namespace Tests\Feature\Tickets;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
@@ -51,8 +52,10 @@ class CreateTicketTest extends TestCase
     public function test_report_an_issue_page_lists_active_categories_and_priorities(): void
     {
         TicketCategory::factory()->inactive()->create(['name' => 'Retired category']);
+        $employee = $this->employee();
+        Project::factory()->create()->customers()->attach($employee->id);
 
-        $this->actingAs($this->employee())
+        $this->actingAs($employee)
             ->get(route('tickets.create'))
             ->assertOk()
             ->assertSee('Network')
@@ -64,6 +67,9 @@ class CreateTicketTest extends TestCase
     {
         $this->freezeSecond();
         $employee = $this->employee();
+        $leader = $this->supportAgent();
+        $project = Project::factory()->ledBy($leader)->create();
+        $project->customers()->attach($employee->id);
 
         $response = $this->actingAs($employee)->post(route('tickets.store'), $this->validTicket([
             'attachments' => [
@@ -77,9 +83,10 @@ class CreateTicketTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertSame('Laptop will not connect to the office Wi-Fi', $ticket->title);
+        $this->assertSame($project->id, $ticket->project_id);
         $this->assertSame(TicketState::Open, $ticket->state());
         $this->assertTrue($ticket->creator->is($employee));
-        $this->assertNull($ticket->assigned_to);
+        $this->assertSame($leader->id, $ticket->assigned_to);
         $this->assertTrue($ticket->due_at->equalTo(now()->addHours(8)));
 
         $this->assertSame(['error.png', 'system.log'], $ticket->attachments->pluck('original_name')->all());

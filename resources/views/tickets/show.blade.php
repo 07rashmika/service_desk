@@ -109,6 +109,12 @@
         <aside class="flex flex-col gap-4">
             <x-ui.card title="Ticket information">
                 <dl class="flex flex-col gap-3 text-label">
+                    @if ($ticket->project)
+                        <div class="flex items-center justify-between gap-3">
+                            <dt class="text-slate-500">Project</dt>
+                            <dd class="font-medium text-slate-900">{{ $ticket->project->name }}</dd>
+                        </div>
+                    @endif
                     <div class="flex items-center justify-between gap-3">
                         <dt class="text-slate-500">Category</dt>
                         <dd class="font-medium text-slate-900">{{ $ticket->category->name }}</dd>

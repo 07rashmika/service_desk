@@ -97,7 +97,12 @@
                         <x-ui.table.cell><x-ui.ticket-ref>{{ $ticket->reference }}</x-ui.ticket-ref></x-ui.table.cell>
                         <x-ui.table.cell class="min-w-56">
                             <a href="{{ route('tickets.show', $ticket) }}" class="font-medium text-slate-900 after:absolute after:inset-0 hover:text-primary-700">{{ $ticket->title }}</a>
-                            <p class="text-xs text-slate-500">Updated {{ $ticket->updated_at->diffForHumans() }}</p>
+                            <p class="text-xs text-slate-500">
+                                @if ($ticket->project)
+                                    <span class="font-medium text-slate-600">{{ $ticket->project->name }}</span> ·
+                                @endif
+                                Updated {{ $ticket->updated_at->diffForHumans() }}
+                            </p>
                         </x-ui.table.cell>
                         <x-ui.table.cell class="hidden whitespace-nowrap text-slate-600 md:table-cell">{{ $ticket->category->name }}</x-ui.table.cell>
                         <x-ui.table.cell class="hidden sm:table-cell"><x-ticket.priority-badge :priority="$ticket->priority" /></x-ui.table.cell>

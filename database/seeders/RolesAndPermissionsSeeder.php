@@ -25,6 +25,8 @@ class RolesAndPermissionsSeeder extends Seeder
             Permission::findOrCreate($permission->value);
         }
 
+        Permission::query()->where('name', 'tickets.assign')->where('guard_name', 'web')->delete();
+
         // DatabaseSeeder disables model events, which Spatie normally uses to clear this cache.
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 

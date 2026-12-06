@@ -19,6 +19,7 @@ trait PresentsTicketActivity
     protected function loadTicketActivity(Ticket $ticket, bool $includeInternalNotes): void
     {
         $ticket->load([
+            'project.leader',
             'status',
             'priority',
             'category',
@@ -80,7 +81,6 @@ trait PresentsTicketActivity
     {
         $reachedAt = [
             TicketState::Open->value => $ticket->created_at,
-            TicketState::Assigned->value => $ticket->assignments->first()?->created_at,
             TicketState::InProgress->value => $ticket->first_response_at,
             TicketState::Resolved->value => $ticket->resolved_at,
             TicketState::Closed->value => $ticket->closed_at,

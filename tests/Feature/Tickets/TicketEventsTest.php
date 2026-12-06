@@ -4,14 +4,13 @@ namespace Tests\Feature\Tickets;
 
 use App\Actions\Tickets\AddTicketComment;
 use App\Actions\Tickets\CreateTicket;
-use App\Actions\Tickets\TakeTicket;
 use App\Actions\Tickets\TransitionTicket;
 use App\Enums\TicketState;
-use App\Events\TicketAssigned;
 use App\Events\TicketCommentAdded;
 use App\Events\TicketCreated;
 use App\Events\TicketStatusChanged;
 use App\Exceptions\InvalidTicketTransition;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
@@ -37,8 +36,10 @@ class TicketEventsTest extends TestCase
     public function test_creating_a_ticket_announces_it(): void
     {
         Event::fake([TicketCreated::class]);
+        $project = Project::factory()->create();
 
         $ticket = app(CreateTicket::class)->handle($this->employee(), [
+            'project_id' => $project->id,
             'title' => 'Laptop will not start',
             'description' => 'Nothing happens when I press the power button.',
             'category_id' => TicketCategory::factory()->create()->id,
@@ -48,16 +49,15 @@ class TicketEventsTest extends TestCase
         Event::assertDispatched(TicketCreated::class, fn (TicketCreated $event): bool => $event->ticket->is($ticket));
     }
 
-    public function test_taking_a_ticket_announces_the_assignment_and_the_status_change(): void
+    public function test_starting_a_ticket_announces_the_status_change(): void
     {
-        Event::fake([TicketAssigned::class, TicketStatusChanged::class]);
-        $ticket = Ticket::factory()->create();
+        Event::fake([TicketStatusChanged::class]);
         $technician = $this->supportAgent();
+        $ticket = Ticket::factory()->inState(TicketState::Open, $technician)->create();
 
-        app(TakeTicket::class)->handle($ticket, $technician);
+        app(TransitionTicket::class)->handle($ticket, TicketState::InProgress, $technician);
 
-        Event::assertDispatched(TicketAssigned::class, fn (TicketAssigned $event): bool => $event->technician->is($technician) && $event->isSelfAssigned());
-        Event::assertDispatched(TicketStatusChanged::class, fn (TicketStatusChanged $event): bool => $event->from === TicketState::Open && $event->to === TicketState::Assigned);
+        Event::assertDispatched(TicketStatusChanged::class, fn (TicketStatusChanged $event): bool => $event->from === TicketState::Open && $event->to === TicketState::InProgress);
     }
 
     public function test_replies_announce_the_comment(): void

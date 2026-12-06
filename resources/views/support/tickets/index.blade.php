@@ -9,11 +9,7 @@
 @endphp
 
 <x-layouts.app title="Ticket queue">
-    <x-ui.page-header title="Ticket Queue" :description="$currentTab['label'].' · '.$tickets->total().' '.str('ticket')->plural($tickets->total())">
-        <x-slot:actions>
-            <x-ui.button variant="secondary" :href="route('support.tickets.assigned')" icon="assignment_ind">My assigned</x-ui.button>
-        </x-slot:actions>
-    </x-ui.page-header>
+    <x-ui.page-header title="Ticket Queue" :description="$currentTab['label'].' · '.$tickets->total().' '.str('ticket')->plural($tickets->total())" />
 
     <x-ui.tabs :items="$tabs" />
 
@@ -35,10 +31,10 @@
         </div>
         <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             @foreach ([
+                ['project', 'All projects', $projects->pluck('name', 'id')],
                 ['status', 'All statuses', $statuses->pluck('name', 'id')],
                 ['priority', 'All priorities', $priorities->pluck('name', 'id')],
                 ['category', 'All categories', $categories->pluck('name', 'id')],
-                ['technician', 'Any technician', collect(['none' => 'Unassigned'])->union($technicians->pluck('name', 'id'))],
                 ['period', 'Any time', collect($periods)->map(fn (array $period): string => $period['label'])],
             ] as [$name, $placeholder, $options])
                 <div>
@@ -78,20 +74,6 @@
                 <p class="text-label font-medium"><span x-text="selected.length"></span> selected</p>
                 <button type="button" class="text-label underline opacity-80 hover:opacity-100" x-on:click="selected = []">Deselect all</button>
                 <div class="ml-auto flex flex-wrap items-center gap-2">
-                    <button type="submit" name="action" value="take"
-                        class="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white/15 px-3 text-label font-medium hover:bg-white/25">
-                        <x-ui.icon name="front_hand" class="text-[16px]" /> Take selected
-                    </button>
-                    <label for="bulk-technician" class="sr-only">Assign to</label>
-                    <select id="bulk-technician" name="technician_id" class="h-8 rounded-lg border-0 bg-white/15 pr-8 pl-3 text-label text-white [&>option]:text-slate-900">
-                        <option value="">Assign to…</option>
-                        @foreach ($technicians as $technician)
-                            <option value="{{ $technician->id }}">{{ $technician->name }}</option>
-                        @endforeach
-                    </select>
-                    <button type="submit" name="action" value="assign"
-                        class="inline-flex h-8 items-center rounded-lg bg-white px-3 text-label font-medium text-primary-700 hover:bg-primary-50">Assign</button>
-                    <span class="hidden h-5 w-px bg-white/30 sm:block"></span>
                     <label for="bulk-priority" class="sr-only">New priority</label>
                     <select id="bulk-priority" name="priority_id" class="h-8 rounded-lg border-0 bg-white/15 pr-8 pl-3 text-label text-white [&>option]:text-slate-900">
                         <option value="">Change priority…</option>
@@ -113,7 +95,12 @@
                             <x-ticket.sla :ticket="$ticket" />
                         </div>
                         <a href="{{ route('support.tickets.show', $ticket) }}" class="font-medium text-slate-900">{{ $ticket->title }}</a>
-                        <p class="text-xs text-slate-500">{{ $ticket->creator->name }} · {{ $ticket->category->name }}</p>
+                        <p class="text-xs text-slate-500">
+                            @if ($ticket->project)
+                                <span class="font-medium text-slate-600">{{ $ticket->project->name }}</span> ·
+                            @endif
+                            {{ $ticket->creator->name }} · {{ $ticket->category->name }}
+                        </p>
                         <div class="flex flex-wrap items-center gap-2">
                             <x-ticket.status-badge :status="$ticket->status" />
                             <x-ticket.priority-badge :priority="$ticket->priority" />
@@ -134,12 +121,13 @@
                     </x-ui.table.heading>
                     <x-ui.table.heading>Ref</x-ui.table.heading>
                     <x-ui.table.heading>Title &amp; requester</x-ui.table.heading>
+                    <x-ui.table.heading>Project</x-ui.table.heading>
                     <x-ui.table.heading class="hidden 2xl:table-cell">Category</x-ui.table.heading>
                     <x-ui.table.heading>
                         <a href="{{ $sortUrl('priority') }}" class="inline-flex items-center gap-1 hover:text-slate-900">Priority <x-ui.icon :name="$sortIcon('priority')" class="text-[14px]" /></a>
                     </x-ui.table.heading>
                     <x-ui.table.heading>Status</x-ui.table.heading>
-                    <x-ui.table.heading>Assigned to</x-ui.table.heading>
+                    <x-ui.table.heading>Project leader</x-ui.table.heading>
                     <x-ui.table.heading>
                         <a href="{{ $sortUrl('due') }}" class="inline-flex items-center gap-1 hover:text-slate-900">SLA <x-ui.icon :name="$sortIcon('due')" class="text-[14px]" /></a>
                     </x-ui.table.heading>
@@ -162,17 +150,19 @@
                                 {{ $ticket->creator->name }}{{ $ticket->creator->department ? ' · '.$ticket->creator->department->name : '' }}<span class="2xl:hidden"> · {{ $ticket->category->name }}</span>
                             </p>
                         </x-ui.table.cell>
+                        <x-ui.table.cell class="whitespace-nowrap">
+                            @if ($ticket->project)
+                                <x-ui.badge color="slate">{{ $ticket->project->name }}</x-ui.badge>
+                            @else
+                                <span class="text-slate-400">—</span>
+                            @endif
+                        </x-ui.table.cell>
                         <x-ui.table.cell class="hidden whitespace-nowrap text-slate-600 2xl:table-cell">{{ $ticket->category->name }}</x-ui.table.cell>
                         <x-ui.table.cell><x-ticket.priority-badge :priority="$ticket->priority" /></x-ui.table.cell>
                         <x-ui.table.cell><x-ticket.status-badge :status="$ticket->status" /></x-ui.table.cell>
                         <x-ui.table.cell class="whitespace-nowrap">
                             @if ($ticket->assignee)
                                 <span class="flex items-center gap-2"><x-ui.avatar :name="$ticket->assignee->name" size="sm" /> {{ $ticket->assignee->name }}</span>
-                            @elseif (auth()->user()->can('take', $ticket))
-                                <form method="POST" action="{{ route('support.tickets.take', $ticket) }}">
-                                    @csrf
-                                    <x-ui.button type="submit" size="sm" icon="front_hand">Take</x-ui.button>
-                                </form>
                             @else
                                 <span class="text-slate-400 italic">Unassigned</span>
                             @endif

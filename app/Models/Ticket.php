@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[UseEloquentBuilder(TicketBuilder::class)]
 #[Fillable([
+    'project_id',
     'title',
     'description',
     'category_id',
@@ -58,6 +59,7 @@ class Ticket extends Model
     protected function casts(): array
     {
         return [
+            'project_id' => 'integer',
             'created_by' => 'integer',
             'logged_by' => 'integer',
             'assigned_to' => 'integer',
@@ -116,6 +118,14 @@ class Ticket extends Model
     public function isActive(): bool
     {
         return ! in_array($this->state(), [TicketState::Resolved, TicketState::Closed], true);
+    }
+
+    /**
+     * @return BelongsTo<Project, $this>
+     */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
     }
 
     /**

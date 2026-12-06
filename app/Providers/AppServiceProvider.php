@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Department;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
@@ -37,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
 
         // Reports are cached, so any change to tickets or the things they're grouped by makes them out of date.
-        foreach ([Ticket::class, TicketStatus::class, TicketPriority::class, TicketCategory::class, Department::class, User::class] as $model) {
+        foreach ([Ticket::class, TicketStatus::class, TicketPriority::class, TicketCategory::class, Department::class, User::class, Project::class] as $model) {
             $model::saved(fn () => TicketReport::flushCache());
             $model::deleted(fn () => TicketReport::flushCache());
         }

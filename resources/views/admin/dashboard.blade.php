@@ -19,7 +19,7 @@
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
         @foreach ([
             ['overdue', 'Overdue tickets', 'warning', $attention['overdue'] > 0 ? 'red' : 'emerald', route('support.tickets.index', ['tab' => 'overdue'])],
-            ['unassigned', 'Waiting for a technician', 'move_to_inbox', $attention['unassigned'] > 0 ? 'amber' : 'emerald', route('support.tickets.index', ['tab' => 'unassigned'])],
+            ['projects', 'Active projects', 'folder_managed', 'primary', route('admin.projects.index')],
             ['waiting', 'Waiting on the requester', 'hourglass_top', 'slate', route('support.tickets.index', ['status' => \App\Models\TicketStatus::for(\App\Enums\TicketState::WaitingForUser)->id])],
         ] as [$key, $label, $icon, $color, $href])
             <a href="{{ $href }}" class="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 transition-colors hover:border-primary-200">

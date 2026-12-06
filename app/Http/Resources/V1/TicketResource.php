@@ -24,6 +24,10 @@ class TicketResource extends JsonResource
             'reference' => $this->reference,
             'title' => $this->title,
             'description' => $this->description,
+            'project' => $this->whenLoaded('project', fn (): array => [
+                'id' => $this->project->id,
+                'name' => $this->project->name,
+            ]),
             'status' => new LookupResource($this->whenLoaded('status')),
             'priority' => new LookupResource($this->whenLoaded('priority')),
             'category' => new LookupResource($this->whenLoaded('category')),
@@ -49,8 +53,6 @@ class TicketResource extends JsonResource
             'can' => $this->when($this->relationLoaded('status'), fn (): array => [
                 'comment' => $user->can('comment', $this->resource),
                 'add_internal_note' => $user->can('addInternalNote', $this->resource),
-                'take' => $user->can('take', $this->resource),
-                'assign' => $user->can('assign', $this->resource),
                 'start' => $user->can('changeStatus', [$this->resource, TicketState::InProgress]),
                 'ask_requester' => $user->can('changeStatus', [$this->resource, TicketState::WaitingForUser]),
                 'resolve' => $user->can('resolve', $this->resource),

@@ -6,8 +6,8 @@ use App\Enums\RoleName;
 use App\Enums\TicketState;
 use App\Models\ActivityLog;
 use App\Models\Department;
+use App\Models\Project;
 use App\Models\Ticket;
-use App\Models\TicketAssignment;
 use App\Models\TicketAttachment;
 use App\Models\TicketCategory;
 use App\Models\TicketComment;
@@ -32,9 +32,8 @@ class DemoDataSeeder extends Seeder
      * @var array<string, int>
      */
     protected const TICKETS_PER_STATE = [
-        'open' => 8,
-        'assigned' => 6,
-        'in_progress' => 10,
+        'open' => 11,
+        'in_progress' => 13,
         'waiting_for_user' => 5,
         'resolved' => 8,
         'closed' => 13,
@@ -138,6 +137,40 @@ class DemoDataSeeder extends Seeder
             ->push($demoEmployee);
         User::factory()->withRole(RoleName::Customer)->inactive()->create(['department_id' => $otherDepartments->first()]);
 
+        $projectDefinitions = [
+            ['Customer Portal', 'Public-facing customer self-service portal and knowledge base.'],
+            ['Mobile Banking App', 'iOS and Android customer mobile application.'],
+            ['Core Network & Infrastructure', 'Office connectivity, VPN, and cloud infrastructure services.'],
+            ['Internal ERP & Billing', 'Finance, invoicing, and internal operations platform.'],
+        ];
+
+        $projects = collect($projectDefinitions)->map(function (array $definition, int $index) use ($technicians, $employees, $demoEmployee, $projectDefinitions): Project {
+            $project = Project::factory()->create([
+                'name' => $definition[0],
+                'description' => $definition[1],
+                'project_leader_id' => $technicians[$index % $technicians->count()]->id,
+            ]);
+
+            $memberIds = $employees
+                ->filter(fn (User $customer, int $customerIndex): bool => $customerIndex % count($projectDefinitions) === $index)
+                ->pluck('id')
+                ->all();
+
+            // Give the demo customer two projects so they can test project selection.
+            if ($index < 2) {
+                $memberIds[] = $demoEmployee->id;
+            }
+
+            if ($memberIds === []) {
+                $memberIds[] = $employees->first()->id;
+            }
+
+            $project->customers()->sync(array_values(array_unique($memberIds)));
+
+            return $project->load('customers');
+        });
+
+        $employeesWithProjects = $employees->load('projects');
         $issueIndex = 0;
 
         foreach (self::TICKETS_PER_STATE as $slug => $count) {
@@ -148,12 +181,17 @@ class DemoDataSeeder extends Seeder
                 $issueIndex++;
 
                 // Give the demo employee a share of the tickets so their pages have data.
-                $creator = $i % 3 === 0 ? $demoEmployee : $employees->random();
+                $creator = $i % 3 === 0 ? $demoEmployee : $employeesWithProjects->random();
+                $project = $creator->projects->isNotEmpty()
+                    ? $creator->projects->random()
+                    : $projects->random();
+                $leader = $technicians->firstWhere('id', $project->project_leader_id) ?? $technicians->first();
 
                 $this->createTicket(
                     state: $state,
                     status: $statuses[$slug],
                     attributes: [
+                        'project_id' => $project->id,
                         'title' => $title,
                         'description' => $description,
                         'category_id' => $categories[$category],
@@ -162,7 +200,7 @@ class DemoDataSeeder extends Seeder
                     ],
                     priority: $priorities[$priority],
                     creator: $creator,
-                    technician: $technicians->random(),
+                    technician: $leader,
                     admin: $admin,
                 );
             }
@@ -207,12 +245,10 @@ class DemoDataSeeder extends Seeder
             default => $now->subMinutes(fake()->numberBetween($slaMinutes + 30, $slaMinutes + 3 * 24 * 60)),
         };
 
-        $assignedAt = $this->notAfter($createdAt->addMinutes(fake()->numberBetween(10, 90)), $now);
-        $respondedAt = $this->notAfter($assignedAt->addMinutes(fake()->numberBetween(5, 60)), $now);
+        $respondedAt = $this->notAfter($createdAt->addMinutes(fake()->numberBetween(15, 120)), $now);
         $resolvedAt = $this->notAfter($respondedAt->addHours(fake()->numberBetween(1, $state === TicketState::Resolved ? 6 : 48)), $now);
         $closedAt = $this->notAfter($resolvedAt->addHours(fake()->numberBetween(2, 72)), $now);
 
-        $isAssigned = $order >= TicketState::Assigned->sortOrder();
         $isStarted = $order >= TicketState::InProgress->sortOrder();
         $isResolved = $order >= TicketState::Resolved->sortOrder();
         $askedAt = $this->notAfter($respondedAt->addMinutes(20), $now);
@@ -220,7 +256,7 @@ class DemoDataSeeder extends Seeder
         $ticket = Ticket::factory()->create([
             ...$attributes,
             'status_id' => $status->id,
-            'assigned_to' => $isAssigned ? $technician->id : null,
+            'assigned_to' => $technician->id,
             'solution' => $isResolved ? $this->pick(self::SOLUTIONS) : null,
             'due_at' => $createdAt->addHours($priority->resolution_hours),
             'sla_paused_at' => $state === TicketState::WaitingForUser ? $askedAt : null,
@@ -232,7 +268,6 @@ class DemoDataSeeder extends Seeder
                 $state === TicketState::Closed => $closedAt,
                 $isResolved => $resolvedAt,
                 $isStarted => $respondedAt,
-                $isAssigned => $assignedAt,
                 default => $createdAt,
             },
         ]);
@@ -246,16 +281,11 @@ class DemoDataSeeder extends Seeder
             'category' => $ticket->category->name,
         ]);
 
-        if (! $isAssigned) {
+        if (! $isStarted) {
             return;
         }
 
-        $this->logActivity($admin, 'ticket.assigned', "{$admin->name} assigned the ticket to {$technician->name}", $ticket, $assignedAt, new: ['assignee' => $technician->name]);
-        $this->logStatusChange($admin, $ticket, TicketState::Open, TicketState::Assigned, $assignedAt);
-
-        if ($isStarted) {
-            $this->logStatusChange($technician, $ticket, TicketState::Assigned, TicketState::InProgress, $respondedAt);
-        }
+        $this->logStatusChange($technician, $ticket, TicketState::Open, TicketState::InProgress, $respondedAt);
 
         if ($state === TicketState::WaitingForUser) {
             $this->logStatusChange($technician, $ticket, TicketState::InProgress, TicketState::WaitingForUser, $askedAt, ' (SLA paused)');
@@ -267,18 +297,6 @@ class DemoDataSeeder extends Seeder
 
         if ($state === TicketState::Closed) {
             $this->logStatusChange($creator, $ticket, TicketState::Resolved, TicketState::Closed, $closedAt);
-        }
-
-        TicketAssignment::factory()->create([
-            'ticket_id' => $ticket->id,
-            'assigned_to' => $technician->id,
-            'assigned_by' => $admin->id,
-            'created_at' => $assignedAt,
-            'updated_at' => $assignedAt,
-        ]);
-
-        if (! $isStarted) {
-            return;
         }
 
         $comments = [

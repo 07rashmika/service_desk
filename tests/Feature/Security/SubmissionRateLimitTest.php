@@ -3,6 +3,7 @@
 namespace Tests\Feature\Security;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
@@ -24,6 +25,7 @@ class SubmissionRateLimitTest extends TestCase
     public function test_reporting_tickets_is_limited_to_ten_a_minute(): void
     {
         $employee = $this->employee();
+        Project::factory()->create()->customers()->attach($employee->id);
         $form = [
             'title' => 'Printer is jammed',
             'description' => 'The second floor printer shows a paper jam error.',
@@ -45,7 +47,8 @@ class SubmissionRateLimitTest extends TestCase
     public function test_replies_are_limited_per_person(): void
     {
         $employee = $this->employee();
-        $ticket = Ticket::factory()->for($employee, 'creator')->inState(TicketState::InProgress)->create();
+        $agent = $this->supportAgent();
+        $ticket = Ticket::factory()->for($employee, 'creator')->inState(TicketState::InProgress, $agent)->create();
 
         for ($i = 0; $i < 10; $i++) {
             $this->actingAs($employee)->post(route('tickets.comments.store', $ticket), ['body' => "Update {$i}"])->assertRedirect();
@@ -54,13 +57,13 @@ class SubmissionRateLimitTest extends TestCase
         $this->actingAs($employee)->post(route('tickets.comments.store', $ticket), ['body' => 'One more'])->assertTooManyRequests();
 
         // Someone else isn't affected.
-        $agent = $this->supportAgent();
         $this->actingAs($agent)->post(route('tickets.comments.store', $ticket), ['body' => 'On it'])->assertRedirect();
     }
 
     public function test_the_api_limits_new_tickets_too(): void
     {
         $employee = $this->employee();
+        Project::factory()->create()->customers()->attach($employee->id);
         $form = [
             'title' => 'VPN keeps dropping',
             'description' => 'The VPN disconnects every few minutes.',

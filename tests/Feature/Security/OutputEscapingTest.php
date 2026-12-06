@@ -24,13 +24,14 @@ class OutputEscapingTest extends TestCase
     public function test_html_typed_into_tickets_and_replies_is_shown_as_text(): void
     {
         $employee = $this->employee();
-        $ticket = Ticket::factory()->for($employee, 'creator')->inState(TicketState::InProgress)->create([
+        $leader = $this->supportAgent();
+        $ticket = Ticket::factory()->for($employee, 'creator')->inState(TicketState::InProgress, $leader)->create([
             'title' => '<b>Bold title</b>',
             'description' => '<script>alert("description")</script>',
         ]);
         TicketComment::factory()->for($ticket)->for($employee)->create(['body' => '<img src=x onerror=alert(1)>']);
 
-        foreach ([[$employee, route('tickets.show', $ticket)], [$this->supportAgent(), route('support.tickets.show', $ticket)]] as [$user, $url]) {
+        foreach ([[$employee, route('tickets.show', $ticket)], [$leader, route('support.tickets.show', $ticket)]] as [$user, $url]) {
             $this->actingAs($user)->get($url)
                 ->assertOk()
                 ->assertDontSee('<script>alert("description")</script>', false)

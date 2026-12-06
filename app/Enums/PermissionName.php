@@ -11,7 +11,6 @@ enum PermissionName: string
     case CreateTickets = 'tickets.create';
     case ViewOwnTickets = 'tickets.view-own';
     case ViewAllTickets = 'tickets.view-all';
-    case AssignTickets = 'tickets.assign';
     case ChangeTicketStatus = 'tickets.change-status';
     case ResolveTickets = 'tickets.resolve';
     case DeleteTickets = 'tickets.delete';
@@ -22,6 +21,7 @@ enum PermissionName: string
     case ViewUsers = 'users.view';
     case ManageUsers = 'users.manage';
 
+    case ManageProjects = 'projects.manage';
     case ManageSettings = 'settings.manage';
     case ManageRoles = 'roles.manage';
 
@@ -34,8 +34,7 @@ enum PermissionName: string
         return match ($this) {
             self::CreateTickets => 'Create tickets',
             self::ViewOwnTickets => 'View own tickets',
-            self::ViewAllTickets => 'View all tickets',
-            self::AssignTickets => 'Assign & reassign tickets',
+            self::ViewAllTickets => 'View support ticket queue',
             self::ChangeTicketStatus => 'Change ticket status',
             self::ResolveTickets => 'Resolve tickets',
             self::DeleteTickets => 'Delete tickets',
@@ -43,6 +42,7 @@ enum PermissionName: string
             self::AddInternalNotes => 'Add internal notes',
             self::ViewUsers => 'View users',
             self::ManageUsers => 'Manage users',
+            self::ManageProjects => 'Manage projects',
             self::ManageSettings => 'Manage categories, priorities, statuses & departments',
             self::ManageRoles => 'Manage roles & permissions',
             self::ViewReports => 'View dashboards & reports',
@@ -57,11 +57,11 @@ enum PermissionName: string
     public function group(): string
     {
         return match ($this) {
-            self::CreateTickets, self::ViewOwnTickets, self::ViewAllTickets, self::AssignTickets,
+            self::CreateTickets, self::ViewOwnTickets, self::ViewAllTickets,
             self::ChangeTicketStatus, self::ResolveTickets, self::DeleteTickets => 'Tickets',
             self::AddComments, self::AddInternalNotes => 'Comments',
             self::ViewUsers, self::ManageUsers => 'Users',
-            self::ManageSettings, self::ManageRoles => 'Settings & Security',
+            self::ManageProjects, self::ManageSettings, self::ManageRoles => 'Settings & Security',
             self::ViewReports, self::ExportReports, self::ViewActivityLog => 'Reports',
         };
     }

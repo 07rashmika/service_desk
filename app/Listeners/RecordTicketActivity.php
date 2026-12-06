@@ -20,13 +20,14 @@ class RecordTicketActivity
 
     public function handleCreated(TicketCreated $event): void
     {
-        $ticket = $event->ticket;
+        $ticket = $event->ticket->loadMissing(['project', 'priority', 'category', 'creator', 'loggedBy']);
 
         $description = $ticket->loggedBy
             ? "{$ticket->loggedBy->name} logged the ticket for {$ticket->creator->name}"
             : "{$ticket->creator->name} reported the ticket";
 
         $this->recordActivity->handle($ticket->loggedBy ?? $ticket->creator, 'ticket.created', $description, $ticket, new: [
+            'project' => $ticket->project->name,
             'priority' => $ticket->priority->name,
             'category' => $ticket->category->name,
         ]);

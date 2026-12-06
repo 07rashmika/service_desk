@@ -2,6 +2,7 @@
 
 namespace App\View\Components\Layouts;
 
+use App\Enums\RoleName;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Route;
@@ -13,7 +14,7 @@ class Navigation extends Component
      * Sidebar sections. An item is only shown once its route exists and, when it
      * declares a `can` ability, the current user is allowed to use it.
      *
-     * @var array<int, array{heading: ?string, items: array<int, array{label: string, icon: string, route: string, active?: string, can?: string}>}>
+    * @var array<int, array{heading: ?string, items: array<int, array{label: string, icon: string, route: string, active?: string, can?: string}>}>
      */
     protected array $sections = [
         [
@@ -28,14 +29,14 @@ class Navigation extends Component
             'heading' => 'Support',
             'items' => [
                 ['label' => 'Ticket Queue', 'icon' => 'confirmation_number', 'route' => 'support.tickets.index', 'active' => 'support.tickets.show', 'can' => 'tickets.view-all'],
-                ['label' => 'My Assigned', 'icon' => 'assignment_ind', 'route' => 'support.tickets.assigned', 'can' => 'tickets.view-all'],
             ],
         ],
         [
             'heading' => 'Management',
             'items' => [
+                ['label' => 'Projects', 'icon' => 'folder_managed', 'route' => 'admin.projects.index', 'active' => 'admin.projects.*', 'can' => 'projects.manage'],
                 ['label' => 'Users', 'icon' => 'group', 'route' => 'admin.users.index', 'active' => 'admin.users.*', 'can' => 'users.manage'],
-                ['label' => 'Technicians', 'icon' => 'engineering', 'route' => 'admin.technicians.index', 'can' => 'users.manage'],
+                ['label' => 'Project Leaders', 'icon' => 'engineering', 'route' => 'admin.technicians.index', 'can' => 'users.manage'],
                 ['label' => 'Departments', 'icon' => 'apartment', 'route' => 'admin.departments.index', 'active' => 'admin.departments.*', 'can' => 'settings.manage'],
                 ['label' => 'Categories', 'icon' => 'category', 'route' => 'admin.categories.index', 'active' => 'admin.categories.*', 'can' => 'settings.manage'],
                 ['label' => 'Priorities & SLA', 'icon' => 'timer', 'route' => 'admin.priorities.index', 'active' => 'admin.priorities.*', 'can' => 'settings.manage'],
@@ -67,13 +68,16 @@ class Navigation extends Component
     public function visibleSections(): array
     {
         $user = auth()->user();
+        $userRoles = $user?->getRoleNames() ?? collect();
 
         return collect($this->sections)
             ->map(fn (array $section): array => [
                 'heading' => $section['heading'],
                 'items' => collect($section['items'])
                     ->filter(fn (array $item): bool => Route::has($item['route'])
-                        && (! isset($item['can']) || $user?->can($item['can'])))
+                        && (! isset($item['can']) || $user?->can($item['can']))
+                        && ! ($userRoles->contains(RoleName::ProjectLeader->value)
+                            && $item['route'] === 'tickets.create'))
                     ->map(fn (array $item): array => [
                         'label' => $item['label'],
                         'icon' => $item['icon'],

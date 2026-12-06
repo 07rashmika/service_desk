@@ -3,7 +3,10 @@
 namespace Tests\Feature\Notifications;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
+use App\Models\TicketCategory;
+use App\Models\TicketPriority;
 use App\Models\User;
 use App\Notifications\Tickets\TicketResolved;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,5 +69,40 @@ class NotificationsPageTest extends TestCase
 
         $this->assertSame(0, $this->requester->unreadNotifications()->count());
         $this->actingAs($this->requester)->get(route('notifications.index', ['tab' => 'unread']))->assertSee('No unread notifications');
+    }
+
+    public function test_notifications_feed_returns_unread_count_and_latest_items(): void
+    {
+        $this->actingAs($this->requester)
+            ->getJson(route('notifications.feed'))
+            ->assertOk()
+            ->assertJsonPath('unreadCount', 1)
+            ->assertJsonCount(1, 'items')
+            ->assertJsonPath('items.0.read', false);
+    }
+
+    public function test_creating_a_ticket_and_replying_deliver_database_notifications_immediately(): void
+    {
+        $leader = $this->supportAgent();
+        $customer = $this->employee();
+        $project = Project::factory()->ledBy($leader)->create();
+        $project->customers()->attach($customer->id);
+
+        $this->actingAs($customer)->post(route('tickets.store'), [
+            'title' => 'Cannot sign into customer portal',
+            'description' => 'Getting invalid session errors every time I sign in.',
+            'category_id' => TicketCategory::factory()->create()->id,
+            'priority_id' => TicketPriority::factory()->create()->id,
+        ])->assertRedirect();
+
+        $ticket = Ticket::query()->latest('id')->firstOrFail();
+
+        $this->assertSame(1, $leader->unreadNotifications()->count());
+
+        $this->actingAs($leader)->post(route('tickets.comments.store', $ticket), [
+            'body' => 'Please clear your browser cookies and try again.',
+        ])->assertRedirect();
+
+        $this->assertSame(1, $customer->unreadNotifications()->count());
     }
 }

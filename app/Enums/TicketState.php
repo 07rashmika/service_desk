@@ -11,7 +11,6 @@ namespace App\Enums;
 enum TicketState: string
 {
     case Open = 'open';
-    case Assigned = 'assigned';
     case InProgress = 'in_progress';
     case WaitingForUser = 'waiting_for_user';
     case Resolved = 'resolved';
@@ -24,7 +23,6 @@ enum TicketState: string
     {
         return match ($this) {
             self::Open => 'Open',
-            self::Assigned => 'Assigned',
             self::InProgress => 'In Progress',
             self::WaitingForUser => 'Waiting for User',
             self::Resolved => 'Resolved',
@@ -39,7 +37,6 @@ enum TicketState: string
     {
         return match ($this) {
             self::Open => Palette::Blue,
-            self::Assigned => Palette::Violet,
             self::InProgress => Palette::Amber,
             self::WaitingForUser => Palette::Orange,
             self::Resolved => Palette::Emerald,
@@ -71,8 +68,7 @@ enum TicketState: string
     public function allowedTransitions(): array
     {
         return match ($this) {
-            self::Open => [self::Assigned],
-            self::Assigned => [self::InProgress],
+            self::Open => [self::InProgress],
             self::InProgress => [self::WaitingForUser, self::Resolved],
             self::WaitingForUser => [self::InProgress, self::Resolved],
             self::Resolved => [self::Closed, self::InProgress],

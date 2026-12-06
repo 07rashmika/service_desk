@@ -29,7 +29,7 @@ class TicketController extends Controller
      */
     protected const TABS = [
         'all' => ['label' => 'All', 'states' => []],
-        'open' => ['label' => 'Open', 'states' => [TicketState::Open, TicketState::Assigned]],
+        'open' => ['label' => 'Open', 'states' => [TicketState::Open]],
         'in_progress' => ['label' => 'In Progress', 'states' => [TicketState::InProgress]],
         'waiting' => ['label' => 'Waiting for me', 'states' => [TicketState::WaitingForUser]],
         'resolved' => ['label' => 'Resolved', 'states' => [TicketState::Resolved]],
@@ -50,7 +50,7 @@ class TicketController extends Controller
             ->search($request->query('search'))
             ->when($request->integer('category'), fn ($query, int $categoryId) => $query->where('category_id', $categoryId))
             ->when($request->integer('priority'), fn ($query, int $priorityId) => $query->where('priority_id', $priorityId))
-            ->with(['status', 'priority', 'category', 'assignee'])
+            ->with(['project', 'status', 'priority', 'category', 'assignee'])
             ->latest()
             ->orderByDesc('id')
             ->paginate(15)
@@ -66,7 +66,7 @@ class TicketController extends Controller
             'tickets' => $tickets,
             'tabs' => $this->tabs($activeTab, $countsByState, $request),
             'stats' => [
-                'open' => $this->countFor($countsByState, TicketState::Open, TicketState::Assigned),
+                'open' => $this->countFor($countsByState, TicketState::Open),
                 'waiting' => $this->countFor($countsByState, TicketState::WaitingForUser),
                 'inProgress' => $this->countFor($countsByState, TicketState::InProgress),
                 'averageResolutionHours' => $resolvedDurations->isEmpty() ? null : round($resolvedDurations->avg() / 60, 1),
@@ -81,12 +81,27 @@ class TicketController extends Controller
     {
         Gate::authorize('create', Ticket::class);
 
+        $user = $request->user();
+        $canLogOnBehalf = $user->can('createOnBehalf', Ticket::class);
+        $selfProjects = $user->projects()->orderBy('name')->get(['projects.id', 'projects.name']);
+        $requesters = $canLogOnBehalf
+            ? User::query()
+                ->where('is_active', true)
+                ->whereKeyNot($user->id)
+                ->with(['department:id,name', 'projects' => fn ($query) => $query->orderBy('name')->select('projects.id', 'projects.name')])
+                ->orderBy('name')
+                ->get(['id', 'name', 'email', 'department_id'])
+            : null;
         $priorities = TicketPriority::query()->ordered()->get();
 
         return view('tickets.create', [
-            'requesters' => $request->user()->can('createOnBehalf', Ticket::class)
-                ? User::query()->where('is_active', true)->whereKeyNot($request->user()->id)->with('department')->orderBy('name')->get(['id', 'name', 'email', 'department_id'])
-                : null,
+            'requesters' => $requesters,
+            'selfProjects' => $selfProjects->map(fn ($project): array => ['id' => $project->id, 'name' => $project->name])->values()->all(),
+            'projectsByUser' => $requesters
+                ? $requesters->mapWithKeys(fn (User $requester): array => [
+                    (string) $requester->id => $requester->projects->map(fn ($project): array => ['id' => $project->id, 'name' => $project->name])->values()->all(),
+                ])->all()
+                : [],
             'categories' => TicketCategory::query()->active()->ordered()->get(),
             'priorities' => $priorities,
             'defaultPriorityId' => $priorities->firstWhere('slug', 'medium')->id ?? $priorities->first()?->id,
@@ -99,7 +114,10 @@ class TicketController extends Controller
 
         $ticket = $createTicket->handle(
             $requester,
-            $request->safe()->only(['title', 'description', 'category_id', 'priority_id']),
+            [
+                ...$request->safe()->only(['title', 'description', 'category_id', 'priority_id']),
+                'project_id' => $request->resolvedProjectId(),
+            ],
             $request->file('attachments', []),
             loggedBy: $request->user(),
         );

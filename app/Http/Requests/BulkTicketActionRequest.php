@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Http\Controllers\Support\SupportTicketActionController;
 use App\Models\Ticket;
 use App\Models\TicketPriority;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -22,11 +21,10 @@ class BulkTicketActionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'action' => ['required', Rule::in(['take', 'assign', 'priority'])],
+            'action' => ['required', Rule::in(['priority'])],
             'tickets' => ['required', 'array', 'max:100'],
             'tickets.*' => ['integer', Rule::exists(Ticket::class, 'id')->whereNull('deleted_at')],
-            'priority_id' => ['required_if:action,priority', 'nullable', 'integer', Rule::exists(TicketPriority::class, 'id')],
-            'technician_id' => ['required_if:action,assign', 'nullable', 'integer', SupportTicketActionController::technicianRule()],
+            'priority_id' => ['required', 'integer', Rule::exists(TicketPriority::class, 'id')],
         ];
     }
 
@@ -37,8 +35,7 @@ class BulkTicketActionRequest extends FormRequest
     {
         return [
             'tickets.required' => 'Select at least one ticket first.',
-            'priority_id.required_if' => 'Choose the new priority.',
-            'technician_id.required_if' => 'Choose who to assign the tickets to.',
+            'priority_id.required' => 'Choose the new priority.',
         ];
     }
 }

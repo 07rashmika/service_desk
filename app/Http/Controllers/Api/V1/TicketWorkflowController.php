@@ -4,22 +4,16 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Tickets\AddTicketComment;
 use App\Actions\Tickets\AskRequesterForInfo;
-use App\Actions\Tickets\AssignTicket;
 use App\Actions\Tickets\ResolveTicket;
-use App\Actions\Tickets\TakeTicket;
 use App\Actions\Tickets\TransitionTicket;
 use App\Actions\Tickets\UpdateTicketTriage;
 use App\Enums\TicketState;
-use App\Exceptions\TicketAlreadyTaken;
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Support\SupportTicketActionController;
 use App\Http\Requests\ResolveTicketRequest;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketPriority;
-use App\Models\User;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -31,34 +25,6 @@ use Illuminate\Validation\Rule;
  */
 class TicketWorkflowController extends Controller
 {
-    public function take(Request $request, Ticket $ticket, TakeTicket $takeTicket): JsonResponse|TicketResource
-    {
-        Gate::authorize('viewQueue', Ticket::class);
-
-        try {
-            Gate::authorize('take', $ticket);
-            $takeTicket->handle($ticket, $request->user());
-        } catch (TicketAlreadyTaken $exception) {
-            return response()->json(['message' => $exception->getMessage()], 409);
-        }
-
-        return $this->ticket($request, $ticket);
-    }
-
-    public function assign(Request $request, Ticket $ticket, AssignTicket $assignTicket): TicketResource
-    {
-        Gate::authorize('assign', $ticket);
-
-        $validated = $request->validate([
-            'technician_id' => ['required', 'integer', SupportTicketActionController::technicianRule(), Rule::notIn(array_filter([$ticket->assigned_to]))],
-            'note' => ['nullable', 'string', 'max:1000'],
-        ], ['technician_id.not_in' => 'This ticket is already assigned to them.']);
-
-        $assignTicket->handle($ticket, User::query()->findOrFail($validated['technician_id']), $request->user(), $validated['note'] ?? null);
-
-        return $this->ticket($request, $ticket);
-    }
-
     public function start(Request $request, Ticket $ticket, TransitionTicket $transitionTicket): TicketResource
     {
         Gate::authorize('changeStatus', [$ticket, TicketState::InProgress]);

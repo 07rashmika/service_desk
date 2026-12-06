@@ -4,6 +4,7 @@ namespace Tests\Feature\Activity;
 
 use App\Enums\TicketState;
 use App\Models\ActivityLog;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketPriority;
 use App\Models\User;
@@ -26,18 +27,18 @@ class TicketActivityTest extends TestCase
         $this->technician = $this->supportAgent();
     }
 
-    public function test_taking_and_working_a_ticket_is_recorded_with_who_did_it(): void
+    public function test_working_a_ticket_is_recorded_with_who_did_it(): void
     {
-        $ticket = Ticket::factory()->create();
+        $project = Project::factory()->ledBy($this->technician)->create();
+        $ticket = Ticket::factory()->for($project)->inState(TicketState::Open, $this->technician)->create();
 
-        $this->actingAs($this->technician)->post(route('support.tickets.take', $ticket));
         $this->actingAs($this->technician)->post(route('support.tickets.start', $ticket));
 
         $entries = ActivityLog::query()->forSubject($ticket)->orderBy('id')->get();
 
-        $this->assertSame(['ticket.assigned', 'ticket.status_changed', 'ticket.status_changed'], $entries->pluck('event')->all());
+        $this->assertSame(['ticket.status_changed'], $entries->pluck('event')->all());
         $this->assertTrue($entries->every(fn (ActivityLog $entry): bool => $entry->user_id === $this->technician->id));
-        $this->assertSame(['status' => 'Assigned'], $entries->last()->properties['old']);
+        $this->assertSame(['status' => 'Open'], $entries->last()->properties['old']);
         $this->assertSame(['status' => 'In Progress'], $entries->last()->properties['new']);
     }
 
@@ -55,13 +56,13 @@ class TicketActivityTest extends TestCase
 
     public function test_the_ticket_page_shows_the_history(): void
     {
-        $ticket = Ticket::factory()->for($this->employee(), 'creator')->create();
-        $this->actingAs($this->technician)->post(route('support.tickets.take', $ticket));
+        $project = Project::factory()->ledBy($this->technician)->create();
+        $ticket = Ticket::factory()->for($project)->for($this->employee(), 'creator')->inState(TicketState::Open, $this->technician)->create();
+        $this->actingAs($this->technician)->post(route('support.tickets.start', $ticket));
 
         $this->actingAs($ticket->creator)
             ->get(route('tickets.show', $ticket))
-            ->assertSee("{$this->technician->name} took the ticket")
-            ->assertSee('changed the status from Open to Assigned');
+            ->assertSee('changed the status from Open to In Progress');
     }
 
     public function test_requesters_do_not_see_sla_breaches_in_their_history(): void

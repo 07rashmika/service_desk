@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\TicketState;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketCategory;
 use App\Models\TicketComment;
@@ -43,25 +44,29 @@ class ApiTicketsTest extends TestCase
             ->assertJsonPath('meta.total', 1);
     }
 
-    public function test_staff_can_pick_a_scope_and_filter(): void
+    public function test_project_leaders_list_only_tickets_from_projects_they_lead(): void
     {
         $technician = $this->supportAgent();
-        Ticket::factory()->create(['title' => 'Unassigned one']);
-        Ticket::factory()->inState(TicketState::InProgress, $technician)->create(['title' => 'Mine in progress']);
+        $project = Project::factory()->ledBy($technician)->create();
+        $otherProject = Project::factory()->create();
+
+        Ticket::factory()->for($otherProject)->create(['title' => 'Other project ticket']);
+        Ticket::factory()->for($project)->inState(TicketState::InProgress, $technician)->create(['title' => 'Mine in progress']);
         Sanctum::actingAs($technician);
 
-        $this->getJson(route('api.v1.tickets.index', ['scope' => 'mine']))
+        $this->getJson(route('api.v1.tickets.index', ['scope' => 'open']))
+            ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.title', 'Mine in progress')
             ->assertJsonPath('data.0.can.resolve', true);
-
-        $this->getJson(route('api.v1.tickets.index', ['scope' => 'unassigned', 'status' => 'open']))
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.can.take', true);
     }
 
     public function test_tickets_can_be_reported_with_attachments(): void
     {
+        $leader = $this->supportAgent();
+        $project = Project::factory()->ledBy($leader)->create(['name' => 'Portal']);
+        $project->customers()->attach($this->employee->id);
+
         Sanctum::actingAs($this->employee);
 
         $response = $this->postJson(route('api.v1.tickets.store'), [
@@ -74,6 +79,8 @@ class ApiTicketsTest extends TestCase
 
         $response->assertCreated()
             ->assertJsonPath('data.status.slug', 'open')
+            ->assertJsonPath('data.project.id', $project->id)
+            ->assertJsonPath('data.assignee.id', $leader->id)
             ->assertJsonPath('data.requester.id', $this->employee->id)
             ->assertJsonPath('data.attachments.0.name', 'error.png')
             ->assertJsonPath('data.attachments.0.is_image', true);
@@ -100,7 +107,9 @@ class ApiTicketsTest extends TestCase
 
     public function test_the_ticket_detail_hides_internal_notes_from_the_requester(): void
     {
-        $ticket = Ticket::factory()->for($this->employee, 'creator')->inState(TicketState::InProgress)->create();
+        $leader = $this->supportAgent();
+        $project = Project::factory()->ledBy($leader)->create();
+        $ticket = Ticket::factory()->for($project)->for($this->employee, 'creator')->inState(TicketState::InProgress, $leader)->create();
         TicketComment::factory()->for($ticket)->create(['body' => 'Please restart.']);
         TicketComment::factory()->internal()->for($ticket)->create(['body' => 'Under warranty.']);
 
@@ -109,9 +118,9 @@ class ApiTicketsTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data.comments')
             ->assertJsonPath('data.comments.0.body', 'Please restart.')
-            ->assertJsonPath('data.can.take', false);
+            ->assertJsonPath('data.can.resolve', false);
 
-        Sanctum::actingAs($this->supportAgent());
+        Sanctum::actingAs($leader);
         $this->getJson(route('api.v1.tickets.show', $ticket))->assertJsonCount(2, 'data.comments');
     }
 
@@ -125,7 +134,9 @@ class ApiTicketsTest extends TestCase
 
     public function test_replies_and_internal_notes(): void
     {
-        $ticket = Ticket::factory()->for($this->employee, 'creator')->inState(TicketState::InProgress)->create();
+        $leader = $this->supportAgent();
+        $project = Project::factory()->ledBy($leader)->create();
+        $ticket = Ticket::factory()->for($project)->for($this->employee, 'creator')->inState(TicketState::InProgress, $leader)->create();
 
         Sanctum::actingAs($this->employee);
         $this->postJson(route('api.v1.tickets.comments.store', $ticket), ['body' => 'Still broken.'])
@@ -134,7 +145,7 @@ class ApiTicketsTest extends TestCase
             ->assertJsonPath('data.author.id', $this->employee->id);
         $this->postJson(route('api.v1.tickets.comments.store', $ticket), ['body' => 'Sneaky', 'internal' => true])->assertForbidden();
 
-        Sanctum::actingAs($this->supportAgent());
+        Sanctum::actingAs($leader);
         $this->postJson(route('api.v1.tickets.comments.store', $ticket), ['body' => 'Checked the logs.', 'internal' => true])
             ->assertCreated()
             ->assertJsonPath('data.internal', true);
