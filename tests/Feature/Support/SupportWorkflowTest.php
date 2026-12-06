@@ -32,7 +32,7 @@ class SupportWorkflowTest extends TestCase
 
     public function test_the_assigned_technician_can_start_work(): void
     {
-        $ticket = $this->myTicket(TicketState::Assigned);
+        $ticket = $this->myTicket(TicketState::Open);
 
         $this->actingAs($this->technician)->post(route('support.tickets.start', $ticket))->assertRedirect();
 
@@ -43,11 +43,11 @@ class SupportWorkflowTest extends TestCase
 
     public function test_only_the_assigned_technician_can_change_the_status(): void
     {
-        $ticket = Ticket::factory()->inState(TicketState::Assigned, $this->supportAgent())->create();
+        $ticket = Ticket::factory()->inState(TicketState::Open, $this->supportAgent())->create();
 
         $this->actingAs($this->technician)->post(route('support.tickets.start', $ticket))->assertForbidden();
 
-        $this->assertSame(TicketState::Assigned, $ticket->fresh()->state());
+        $this->assertSame(TicketState::Open, $ticket->fresh()->state());
     }
 
     public function test_asking_the_requester_sends_the_question_and_waits_for_a_reply(): void
@@ -103,7 +103,7 @@ class SupportWorkflowTest extends TestCase
 
     public function test_a_ticket_must_be_started_before_it_can_be_resolved(): void
     {
-        $ticket = $this->myTicket(TicketState::Assigned);
+        $ticket = $this->myTicket(TicketState::Open);
 
         $this->actingAs($this->technician)
             ->post(route('support.tickets.resolve', $ticket), ['solution' => 'Replaced the faulty dock.'])

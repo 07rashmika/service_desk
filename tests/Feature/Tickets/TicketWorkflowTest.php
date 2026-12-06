@@ -34,8 +34,7 @@ class TicketWorkflowTest extends TestCase
     public static function allowedTransitions(): array
     {
         return [
-            'open → assigned' => [TicketState::Open, TicketState::Assigned],
-            'assigned → in progress' => [TicketState::Assigned, TicketState::InProgress],
+            'open → in progress' => [TicketState::Open, TicketState::InProgress],
             'in progress → waiting for user' => [TicketState::InProgress, TicketState::WaitingForUser],
             'in progress → resolved' => [TicketState::InProgress, TicketState::Resolved],
             'waiting for user → in progress' => [TicketState::WaitingForUser, TicketState::InProgress],
@@ -84,7 +83,7 @@ class TicketWorkflowTest extends TestCase
 
     public function test_starting_work_records_the_first_response_once(): void
     {
-        $ticket = Ticket::factory()->inState(TicketState::Assigned)->create();
+        $ticket = Ticket::factory()->inState(TicketState::Open)->create();
 
         $this->transition($ticket, TicketState::InProgress);
         $this->assertTrue($ticket->first_response_at->equalTo(now()));

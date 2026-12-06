@@ -38,7 +38,7 @@ class ApiLookupsAndNotificationsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.categories.0.name', 'Network')
             ->assertJsonCount(1, 'data.categories')
-            ->assertJsonCount(6, 'data.statuses')
+            ->assertJsonCount(5, 'data.statuses')
             ->assertJsonCount(1, 'data.projects')
             ->assertJsonPath('data.projects.0.name', 'Customer Portal');
 

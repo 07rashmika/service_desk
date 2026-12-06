@@ -47,8 +47,8 @@
             @can('changeStatus', [$ticket, TicketState::InProgress])
                 <form method="POST" action="{{ route('support.tickets.start', $ticket) }}">
                     @csrf
-                    <x-ui.button type="submit" :variant="in_array($state, [TicketState::Open, TicketState::Assigned], true) ? 'primary' : 'secondary'" icon="play_arrow">
-                        {{ in_array($state, [TicketState::Open, TicketState::Assigned], true) ? 'Start progress' : 'Resume work' }}
+                    <x-ui.button type="submit" :variant="$state === TicketState::Open ? 'primary' : 'secondary'" icon="play_arrow">
+                        {{ $state === TicketState::Open ? 'Start progress' : 'Resume work' }}
                     </x-ui.button>
                 </form>
             @endcan

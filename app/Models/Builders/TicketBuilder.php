@@ -71,7 +71,7 @@ class TicketBuilder extends Builder
      */
     public function overdue(): static
     {
-        return $this->inStates(TicketState::Open, TicketState::Assigned, TicketState::InProgress)
+        return $this->inStates(TicketState::Open, TicketState::InProgress)
             ->whereNotNull('due_at')
             ->where('due_at', '<', now());
     }

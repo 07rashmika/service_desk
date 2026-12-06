@@ -12,6 +12,7 @@
 @endphp
 
 <x-layouts.app title="Notifications">
+    <div id="notifications-page-content" x-data="notificationsLivePage()" x-on:notifications:updated.window="refresh()" class="flex flex-col gap-6">
     <x-ui.page-header title="Notifications" description="Updates on tickets you reported or are working on. New ones also appear live in the bell.">
         @if ($unreadCount > 0)
             <x-slot:actions>
@@ -61,4 +62,5 @@
 
         {{ $notifications->links() }}
     @endif
+    </div>
 </x-layouts.app>

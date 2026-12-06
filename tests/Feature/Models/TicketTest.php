@@ -32,11 +32,11 @@ class TicketTest extends TestCase
     public function test_ticket_belongs_to_its_lookups_creator_and_assignee(): void
     {
         $technician = User::factory()->create();
-        $ticket = Ticket::factory()->inState(TicketState::Assigned, $technician)->create();
+        $ticket = Ticket::factory()->inState(TicketState::InProgress, $technician)->create();
 
         $this->assertTrue($ticket->creator->is(User::find($ticket->created_by)));
         $this->assertTrue($ticket->assignee->is($technician));
-        $this->assertSame(TicketState::Assigned, $ticket->status->slug);
+        $this->assertSame(TicketState::InProgress, $ticket->status->slug);
         $this->assertNotNull($ticket->category);
         $this->assertNotNull($ticket->priority);
         $this->assertTrue($technician->assignedTickets->contains($ticket));

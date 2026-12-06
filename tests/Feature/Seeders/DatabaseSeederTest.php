@@ -37,7 +37,7 @@ class DatabaseSeederTest extends TestCase
 
         $this->assertSame(7, Department::count());
         $this->assertSame(6, TicketCategory::count());
-        $this->assertSame(6, TicketStatus::count());
+        $this->assertSame(5, TicketStatus::count());
         $this->assertSame(4, TicketPriority::count());
         $this->assertSame(50, Ticket::count());
         $this->assertTrue(User::where('email', 'employee@servicedesk.test')->first()->createdTickets()->exists());
@@ -77,7 +77,7 @@ class DatabaseSeederTest extends TestCase
 
         $this->assertSame(7, Department::count());
         $this->assertSame(6, TicketCategory::count());
-        $this->assertSame(6, TicketStatus::count());
+        $this->assertSame(5, TicketStatus::count());
         $this->assertSame(4, TicketPriority::count());
         $this->assertSame(6, TicketPriority::where('slug', 'high')->value('resolution_hours'));
     }

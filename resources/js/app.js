@@ -175,44 +175,150 @@ Alpine.store('toasts', {
 
 /**
  * The bell in the top bar. It starts with the server-rendered count and list, then
- * listens on the user's private Reverb channel so new notifications appear instantly.
+ * listens on the user's private Reverb channel (or polls the feed endpoint when Reverb
+ * is off) so new notifications appear without a manual reload.
  */
-Alpine.data('notificationBell', ({ count = 0, items = [], userId = null, limit = 6 } = {}) => ({
+Alpine.data('notificationBell', ({ count = 0, items = [], userId = null, limit = 6, feedUrl = null } = {}) => ({
     open: false,
     count,
     items,
+    pollInterval: null,
+    visibilityHandler: null,
 
     init() {
-        if (!window.Echo || !userId) {
+        if (!userId) {
             return;
         }
 
-        window.Echo.private(`App.Models.User.${userId}`).notification((notification) => {
-            this.count++;
-            this.items = [
-                {
-                    id: notification.id,
+        if (window.Echo) {
+            window.Echo.private(`App.Models.User.${userId}`).notification((notification) => {
+                this.count++;
+                this.items = [
+                    {
+                        id: notification.id,
+                        message: notification.message,
+                        icon: notification.icon,
+                        color: notification.color,
+                        time: 'Just now',
+                        read: false,
+                        url: notification.open_url,
+                    },
+                    ...this.items,
+                ].slice(0, limit);
+
+                Alpine.store('toasts').push({
                     message: notification.message,
                     icon: notification.icon,
                     color: notification.color,
-                    time: 'Just now',
-                    read: false,
                     url: notification.open_url,
-                },
-                ...this.items,
-            ].slice(0, limit);
+                });
 
-            Alpine.store('toasts').push({
-                message: notification.message,
-                icon: notification.icon,
-                color: notification.color,
-                url: notification.open_url,
+                window.dispatchEvent(new CustomEvent('notifications:updated'));
             });
-        });
+
+            return;
+        }
+
+        if (!feedUrl) {
+            return;
+        }
+
+        this.visibilityHandler = () => {
+            if (document.visibilityState === 'visible') {
+                this.poll();
+            }
+        };
+
+        document.addEventListener('visibilitychange', this.visibilityHandler);
+        this.pollInterval = setInterval(() => {
+            if (document.visibilityState === 'visible') {
+                this.poll();
+            }
+        }, 10_000);
+    },
+
+    async poll() {
+        try {
+            const response = await fetch(feedUrl, {
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+
+            if (!response.ok) {
+                return;
+            }
+
+            const data = await response.json();
+            const knownIds = new Set(this.items.map((item) => item.id));
+            const arrived = (data.items ?? []).filter((item) => !item.read && !knownIds.has(item.id));
+            const changed = data.unreadCount !== this.count || arrived.length > 0;
+
+            this.count = data.unreadCount ?? 0;
+            this.items = data.items ?? [];
+
+            for (const item of arrived.slice(0, 3)) {
+                Alpine.store('toasts').push({
+                    message: item.message,
+                    icon: item.icon,
+                    color: item.color,
+                    url: item.url,
+                });
+            }
+
+            if (changed) {
+                window.dispatchEvent(new CustomEvent('notifications:updated'));
+            }
+        } catch {
+            // Ignore transient network errors during background polling.
+        }
+    },
+
+    destroy() {
+        if (this.pollInterval) {
+            clearInterval(this.pollInterval);
+        }
+        if (this.visibilityHandler) {
+            document.removeEventListener('visibilitychange', this.visibilityHandler);
+        }
     },
 
     colorClasses(color) {
         return notificationColors[color] ?? notificationColors.slate;
+    },
+}));
+
+/**
+ * Refreshes the notifications page list when new notifications arrive while viewing it.
+ */
+Alpine.data('notificationsLivePage', () => ({
+    refreshing: false,
+
+    async refresh() {
+        if (this.refreshing) {
+            return;
+        }
+
+        this.refreshing = true;
+
+        try {
+            const response = await fetch(window.location.href, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+
+            if (!response.ok) {
+                return;
+            }
+
+            const html = await response.text();
+            const doc = new DOMParser().parseFromString(html, 'text/html');
+            const fresh = doc.getElementById('notifications-page-content');
+            const current = document.getElementById('notifications-page-content');
+
+            if (fresh && current) {
+                current.innerHTML = fresh.innerHTML;
+            }
+        } finally {
+            this.refreshing = false;
+        }
     },
 }));
 

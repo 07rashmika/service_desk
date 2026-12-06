@@ -10,16 +10,16 @@ class SendTicketCommentNotifications
 {
     /**
      * Replies go to the other side of the conversation: the requester and the
-     * assigned technician, never the author. Internal notes only go to the technician.
+     * project's leader, never the author. Internal notes only go to the leader.
      */
     public function handle(TicketCommentAdded $event): void
     {
-        $comment = $event->comment;
+        $comment = $event->comment->loadMissing(['user', 'ticket.creator', 'ticket.assignee', 'ticket.project.leader']);
         $ticket = $comment->ticket;
 
         $recipients = collect([
             $comment->is_internal ? null : $ticket->creator,
-            $ticket->assignee,
+            $ticket->assignee ?? $ticket->project?->leader,
         ])
             ->filter()
             ->reject(fn (User $user): bool => $user->id === $comment->user_id)

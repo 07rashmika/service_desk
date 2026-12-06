@@ -29,7 +29,7 @@ class TicketController extends Controller
      */
     protected const TABS = [
         'all' => ['label' => 'All', 'states' => []],
-        'open' => ['label' => 'Open', 'states' => [TicketState::Open, TicketState::Assigned]],
+        'open' => ['label' => 'Open', 'states' => [TicketState::Open]],
         'in_progress' => ['label' => 'In Progress', 'states' => [TicketState::InProgress]],
         'waiting' => ['label' => 'Waiting for me', 'states' => [TicketState::WaitingForUser]],
         'resolved' => ['label' => 'Resolved', 'states' => [TicketState::Resolved]],
@@ -66,7 +66,7 @@ class TicketController extends Controller
             'tickets' => $tickets,
             'tabs' => $this->tabs($activeTab, $countsByState, $request),
             'stats' => [
-                'open' => $this->countFor($countsByState, TicketState::Open, TicketState::Assigned),
+                'open' => $this->countFor($countsByState, TicketState::Open),
                 'waiting' => $this->countFor($countsByState, TicketState::WaitingForUser),
                 'inProgress' => $this->countFor($countsByState, TicketState::InProgress),
                 'averageResolutionHours' => $resolvedDurations->isEmpty() ? null : round($resolvedDurations->avg() / 60, 1),

@@ -1,5 +1,5 @@
 <div class="relative"
-    x-data="notificationBell({ count: @js($unreadCount), items: @js($latest), userId: @js(auth()->id()), limit: @js(\App\View\Components\Layouts\NotificationBell::LATEST) })"
+    x-data="notificationBell({ count: @js($unreadCount), items: @js($latest), userId: @js(auth()->id()), limit: @js(\App\View\Components\Layouts\NotificationBell::LATEST), feedUrl: @js(route('notifications.feed')) })"
     x-on:click.outside="open = false" x-on:keydown.escape="open = false">
     <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open.toString()"
         class="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100 hover:text-slate-900">

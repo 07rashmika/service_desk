@@ -30,7 +30,7 @@ class SupportTicketController extends Controller
      *
      * @var array<int, TicketState>
      */
-    public const ACTIVE_STATES = [TicketState::Open, TicketState::Assigned, TicketState::InProgress, TicketState::WaitingForUser];
+    public const ACTIVE_STATES = [TicketState::Open, TicketState::InProgress, TicketState::WaitingForUser];
 
     /**
      * Created-date filter options, in days.

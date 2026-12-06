@@ -17,13 +17,14 @@ class SendTicketStatusNotifications
      */
     public function handle(TicketStatusChanged $event): void
     {
-        $ticket = $event->ticket;
+        $ticket = $event->ticket->loadMissing(['creator', 'assignee', 'project.leader']);
+        $leader = $ticket->assignee ?? $ticket->project?->leader;
 
         match (true) {
             $event->to === TicketState::Resolved => $ticket->creator->notify(new TicketResolved($ticket)),
             $event->to === TicketState::Closed && $event->by === null => $ticket->creator->notify(new TicketAutoClosed($ticket)),
-            $event->to === TicketState::Closed => $ticket->assignee?->notify(new TicketClosedByRequester($ticket)),
-            $event->from === TicketState::Resolved && $event->to === TicketState::InProgress => $ticket->assignee?->notify(new TicketReopened($ticket)),
+            $event->to === TicketState::Closed => $leader?->notify(new TicketClosedByRequester($ticket)),
+            $event->from === TicketState::Resolved && $event->to === TicketState::InProgress => $leader?->notify(new TicketReopened($ticket)),
             default => null,
         };
     }

@@ -8,7 +8,6 @@ use App\Models\ActivityLog;
 use App\Models\Department;
 use App\Models\Project;
 use App\Models\Ticket;
-use App\Models\TicketAssignment;
 use App\Models\TicketAttachment;
 use App\Models\TicketCategory;
 use App\Models\TicketComment;
@@ -33,9 +32,8 @@ class DemoDataSeeder extends Seeder
      * @var array<string, int>
      */
     protected const TICKETS_PER_STATE = [
-        'open' => 8,
-        'assigned' => 6,
-        'in_progress' => 10,
+        'open' => 11,
+        'in_progress' => 13,
         'waiting_for_user' => 5,
         'resolved' => 8,
         'closed' => 13,
@@ -247,12 +245,10 @@ class DemoDataSeeder extends Seeder
             default => $now->subMinutes(fake()->numberBetween($slaMinutes + 30, $slaMinutes + 3 * 24 * 60)),
         };
 
-        $assignedAt = $this->notAfter($createdAt->addMinutes(fake()->numberBetween(10, 90)), $now);
-        $respondedAt = $this->notAfter($assignedAt->addMinutes(fake()->numberBetween(5, 60)), $now);
+        $respondedAt = $this->notAfter($createdAt->addMinutes(fake()->numberBetween(15, 120)), $now);
         $resolvedAt = $this->notAfter($respondedAt->addHours(fake()->numberBetween(1, $state === TicketState::Resolved ? 6 : 48)), $now);
         $closedAt = $this->notAfter($resolvedAt->addHours(fake()->numberBetween(2, 72)), $now);
 
-        $isAssigned = $order >= TicketState::Assigned->sortOrder();
         $isStarted = $order >= TicketState::InProgress->sortOrder();
         $isResolved = $order >= TicketState::Resolved->sortOrder();
         $askedAt = $this->notAfter($respondedAt->addMinutes(20), $now);
@@ -272,7 +268,6 @@ class DemoDataSeeder extends Seeder
                 $state === TicketState::Closed => $closedAt,
                 $isResolved => $resolvedAt,
                 $isStarted => $respondedAt,
-                $isAssigned => $assignedAt,
                 default => $createdAt,
             },
         ]);
@@ -286,16 +281,11 @@ class DemoDataSeeder extends Seeder
             'category' => $ticket->category->name,
         ]);
 
-        if (! $isAssigned) {
+        if (! $isStarted) {
             return;
         }
 
-        $this->logActivity($admin, 'ticket.assigned', "{$admin->name} assigned the ticket to {$technician->name}", $ticket, $assignedAt, new: ['assignee' => $technician->name]);
-        $this->logStatusChange($admin, $ticket, TicketState::Open, TicketState::Assigned, $assignedAt);
-
-        if ($isStarted) {
-            $this->logStatusChange($technician, $ticket, TicketState::Assigned, TicketState::InProgress, $respondedAt);
-        }
+        $this->logStatusChange($technician, $ticket, TicketState::Open, TicketState::InProgress, $respondedAt);
 
         if ($state === TicketState::WaitingForUser) {
             $this->logStatusChange($technician, $ticket, TicketState::InProgress, TicketState::WaitingForUser, $askedAt, ' (SLA paused)');
@@ -307,18 +297,6 @@ class DemoDataSeeder extends Seeder
 
         if ($state === TicketState::Closed) {
             $this->logStatusChange($creator, $ticket, TicketState::Resolved, TicketState::Closed, $closedAt);
-        }
-
-        TicketAssignment::factory()->create([
-            'ticket_id' => $ticket->id,
-            'assigned_to' => $technician->id,
-            'assigned_by' => $admin->id,
-            'created_at' => $assignedAt,
-            'updated_at' => $assignedAt,
-        ]);
-
-        if (! $isStarted) {
-            return;
         }
 
         $comments = [

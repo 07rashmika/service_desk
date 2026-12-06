@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Enums\TicketState;
+use App\Models\Ticket;
 use App\Models\TicketStatus;
 use Illuminate\Database\Seeder;
 
@@ -14,6 +15,17 @@ class TicketStatusSeeder extends Seeder
      */
     public function run(): void
     {
+        $assignedId = TicketStatus::query()->where('slug', 'assigned')->value('id');
+        $openId = TicketStatus::query()->where('slug', TicketState::Open->value)->value('id');
+
+        if ($assignedId !== null && $openId !== null) {
+            Ticket::withTrashed()->where('status_id', $assignedId)->update(['status_id' => $openId]);
+        }
+
+        if ($assignedId !== null) {
+            TicketStatus::query()->whereKey($assignedId)->delete();
+        }
+
         foreach (TicketState::cases() as $state) {
             TicketStatus::query()->firstOrCreate(
                 ['slug' => $state],

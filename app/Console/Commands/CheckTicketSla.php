@@ -28,7 +28,7 @@ class CheckTicketSla extends Command
         $breached = 0;
 
         Ticket::query()
-            ->inStates(TicketState::Open, TicketState::Assigned, TicketState::InProgress)
+            ->inStates(TicketState::Open, TicketState::InProgress)
             ->whereNotNull('assigned_to')
             ->whereNull('sla_warning_sent_at')
             ->whereBetween('due_at', [now(), now()->addMinutes(config('servicedesk.sla_warning_minutes'))])

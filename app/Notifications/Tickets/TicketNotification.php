@@ -5,20 +5,16 @@ namespace App\Notifications\Tickets;
 use App\Enums\NotificationPreference;
 use App\Models\Ticket;
 use App\Models\User;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Shared behaviour for ticket notifications: always stored for the bell and pushed
- * live over Reverb, and emailed when the person hasn't switched that email off.
+ * Shared behaviour for ticket notifications: stored for the bell and notifications page,
+ * broadcast live when Reverb is enabled, and emailed unless switched off.
  */
-abstract class TicketNotification extends Notification implements ShouldQueue
+abstract class TicketNotification extends Notification
 {
-    use Queueable;
-
     public function __construct(public Ticket $ticket) {}
 
     /**

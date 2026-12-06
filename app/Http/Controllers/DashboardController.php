@@ -63,7 +63,7 @@ class DashboardController extends Controller
         return view('dashboard', [
             'user' => $user,
             'stats' => [
-                'open' => $myTickets()->inStates(TicketState::Open, TicketState::Assigned)->count(),
+                'open' => $myTickets()->inStates(TicketState::Open)->count(),
                 'inProgress' => $myTickets()->inStates(TicketState::InProgress)->count(),
                 'waiting' => $myTickets()->inStates(TicketState::WaitingForUser)->count(),
                 'resolvedThisMonth' => $myTickets()->where('resolved_at', '>=', now()->startOfMonth())->count(),
@@ -111,7 +111,7 @@ class DashboardController extends Controller
                 'projects' => $ledProjects->count(),
                 'mine' => $myActiveTickets()->count(),
                 'dueToday' => $myActiveTickets()
-                    ->inStates(TicketState::Open, TicketState::Assigned, TicketState::InProgress)
+                    ->inStates(TicketState::Open, TicketState::InProgress)
                     ->whereBetween('due_at', [now(), now()->endOfDay()])
                     ->count(),
                 'overdue' => Ticket::query()->forProjectsLedBy($user)->overdue()->where('assigned_to', $user->id)->count(),
