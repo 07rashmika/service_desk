@@ -76,6 +76,8 @@ class Navigation extends Component
                 'items' => collect($section['items'])
                     ->filter(fn (array $item): bool => Route::has($item['route'])
                         && (! isset($item['can']) || $user?->can($item['can']))
+                        && ! ($userRoles->contains(RoleName::Admin->value)
+                            && in_array($item['route'], ['tickets.index', 'tickets.create'], true))
                         && ! ($userRoles->contains(RoleName::ProjectLeader->value)
                             && $item['route'] === 'tickets.create'))
                     ->map(fn (array $item): array => [

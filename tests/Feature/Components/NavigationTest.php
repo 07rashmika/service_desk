@@ -62,6 +62,7 @@ class NavigationTest extends TestCase
         $this->assertNotContains('New Ticket', $this->visibleLabels());
 
         $this->actingAs(User::factory()->withRole(RoleName::Admin)->create());
-        $this->assertContains('New Ticket', $this->visibleLabels());
+        $this->assertNotContains('My Tickets', $this->visibleLabels());
+        $this->assertNotContains('New Ticket', $this->visibleLabels());
     }
 }
